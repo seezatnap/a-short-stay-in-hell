@@ -7,6 +7,7 @@ import { aisleAt } from '../game/layout.ts'
 import { rules } from '../world/signs.ts'
 import type { Settings } from '../game/options.ts'
 import { bookLink, wasd } from './hud.ts'
+import { catchPercent } from './chasm.ts'
 import { download, volumeName } from './reader.ts'
 import { el, icon, iconButton, key, type Icon } from './icons.ts'
 import './panels.css'
@@ -102,7 +103,7 @@ function resultPanel(s:Session,r:CatalogueResult) {
     ${matchLine(r)}
     ${addressGrid(a)}
     ${distanceRow(s,a)}
-    ${a.floor.side!==s.player.floor.side?'<p class="small-note">Across the chasm. Jump at the rail and steer to the far balcony. A grab has a 10% chance of success. You’ll need the stairs to regain lost height.</p>':''}
+    ${a.floor.side!==s.player.floor.side?`<p class="small-note">Across the chasm. Jump at the rail and steer to the far balcony. A grab has a ${catchPercent} chance of success. You’ll need the stairs to regain lost height.</p>`:''}
     ${note?`<p class="small-note">${note}</p>`:''}
     ${a.floor.long?'<p class="small-note">Only the last three base-95 digits of the floor are shown. Save the location for the full address.</p>':''}
     <div class="actions">${following?btn('stop-guide','Hide guide','close'):btn('guide-result','Guide me','guide')}${btn('save-result','Save location','download','btn secondary')}</div>
@@ -152,7 +153,7 @@ export class Panels {
       case 'help':return `
         ${caps('Field guide')}${header('Controls')}
         <div class="control-grid">${controls.map(([binding,caption])=>`<div><span class="keys">${binding}</span>${caption}</div>`).join('')}</div>
-        <p class="help-text">Face the chasm at the railing and press Space to jump. Steer with WASD or the stick. Get close to either side and press E or tap Grab rail. Each grab has a 10% chance of landing. If you miss, you wake at 6 AM still falling and can try again.</p>
+        <p class="help-text">Face the chasm at the railing and press Space to jump. Steer with WASD or the stick. Get close to either side and press E or tap Grab rail. Each grab has a ${catchPercent} chance of landing. If you miss, you wake at 6 AM still falling and can try again.</p>
         <p class="help-text">Aim at a book and press E to read it. Press T to take a highlighted or open book. When no book is selected, T opens the clock.</p>
         <p class="help-text">Click the scene to capture the mouse, or drag to look. Use ← and → to turn pages, G to jump, Z to zoom, and Home or End to reach either end.</p>
         <p class="help-text touch-note">On touchscreens, drag the left stick to walk, push it to its edge to sprint, swipe elsewhere to look, and tap the hand to interact.</p>

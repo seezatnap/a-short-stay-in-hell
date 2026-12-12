@@ -27,7 +27,7 @@ You can carry one book. Taking another returns the previous one to its shelf. Th
 
 ## Crossing the chasm
 
-Walking and sprinting stop at the rail. Jump to enter the shaft. The flight display shows your speed, floors passed and distance from each side. Steer back toward either railing to try a grab. Each attempt has a 10% chance of success.
+Walking and sprinting stop at the rail. Jump to enter the shaft. The flight display shows your speed, floors passed and distance from each side. Steer back toward either railing to try a grab. Each attempt has a 1 in 4 chance of success (25%).
 
 * A catch leaves you on your side on the balcony. You wake fully healed at the landing spot at 6 AM the next day.
 * If you miss, you die and keep falling. At 6 AM the next day you wake in free fall at 55 m/s, still near the same rail. Steer or try another grab. Only a successful catch gets you back onto the stacks.

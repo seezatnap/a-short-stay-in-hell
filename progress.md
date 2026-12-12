@@ -92,3 +92,6 @@ Implement in high detail in three.js. should be playable at high speed. you shou
 ## Missed grabs and dawn
 - Only a successful grab returns the player to the stacks. After a miss the player wakes in the shaft by the same rail at 6 AM, still falling at 55 m/s with full steering and another grab available. The overnight distance and the moving fade-in are counted once. Repeated deaths preserve the cumulative drop.
 - All 31 unit tests and the Chromium flight scenarios passed, including consecutive misses, a successful retry, and stair access after crossing. Added a touch recovery case to the full browser suite.
+
+## Rail odds
+- Raised the success probability on both sides to 1 in 4. The rail prompt, cross-chasm catalogue note and help now share the game's live percentage. All seven flight tests passed, including rolls on either side of 0.25 and an exact count of 25 successes across 100 uniformly spaced rolls.

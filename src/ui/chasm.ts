@@ -5,12 +5,12 @@ import { random } from '../world/paint.ts'
 import { el, fill, key } from './icons.ts'
 import './chasm.css'
 
-const chance=Math.round(CATCH_CHANCE*100)+'%'
+export const catchPercent=Math.round(CATCH_CHANCE*100)+'%'
 export const chasmHud=`
   <div id="rail-prompt" hidden>
     <button id="jump-rail" data-action="jump" aria-keyshortcuts="Space">${key('Space')}Jump over rail</button>
     <button id="grab" data-action="interact" aria-keyshortcuts="E" hidden>${key('E')}<span id="grab-side"></span></button>
-    <small>${chance} chance of catching a rail</small>
+    <small>${catchPercent} chance of catching a rail</small>
   </div>
   <div id="fall-meter" hidden>
     <div class="descent"><span class="caps">Free fall</span><span id="fall-speed"></span><span id="fall-floors"></span></div>

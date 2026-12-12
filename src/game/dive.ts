@@ -3,7 +3,7 @@ import type { Player } from './player.ts'
 import type { Session } from './session.ts'
 
 export const TERMINAL = 55 // metres per second
-export const CATCH_CHANCE = .10
+export const CATCH_CHANCE = 1 / 4
 const GRAVITY = 9.81
 const REACH = 1.25
 const VAULT = .58

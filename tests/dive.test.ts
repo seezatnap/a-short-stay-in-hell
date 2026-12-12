@@ -75,18 +75,18 @@ test('gravity, steering and chronological elapsed time are independent of frame 
   assert(d.canGrab && d.opposite && a.player.x<WIDTH+GAP)
 })
 
-test('exactly ten of one hundred equally spaced rolls catch a rail and no attempt can be repeated',()=>{
+test('one in four rolls catches a rail and each attempt resolves only once',()=>{
   let successes=0
   for(let i=0;i<100;i++) {
     const s=launch(),d=s.player.dive
     reach(s)
     assert(d.grab(i/100))
     if(d.phase==='caught')successes++
-    assert.equal(d.phase,i<10?'caught':'dead')
+    assert.equal(d.phase,i<25?'caught':'dead')
     assert(!d.canGrab)
-    assert(!d.grab(i<10?1:0))
+    assert(!d.grab(i<25?1:0))
   }
-  assert.equal(successes,10)
+  assert.equal(successes,25)
 })
 
 test('a catch on either balcony lands on the side, fades out, and heals exactly there at 06:00',()=>{
@@ -95,7 +95,7 @@ test('a catch on either balcony lands on the side, fades out, and heals exactly 
     reach(s,far)
     const floor=p.floor,z=p.z
     assert.equal(s.light,false)
-    assert(d.grab(.09999))
+    assert(d.grab(.24999))
     d.update(s,1.5,1,1)
     assert.equal(d.phase,'caught')
     assert(d.blood===1 && d.pool===1 && Math.abs(d.roll)>1.5 && p.eye<.2)
@@ -135,7 +135,7 @@ test('a missed grab wakes in free fall at dawn with the exact overnight drop cou
     const x=p.x,z=p.z,yaw=p.yaw,pitch=p.pitch
     assert.equal(s.canToss,false)
     assert.equal(s.waypoint(),null)
-    assert(d.grab(.1))
+    assert(d.grab(.25))
     const day=s.day,remaining=DAY+DAWN-s.minutes
     const metres=d.metres+remaining*60*TERMINAL
     const floors=Math.round(metres/LEVEL)
