@@ -151,7 +151,10 @@ export class Game {
       if(this.reader.key(e))return true
       if(e.target===el('number'))return false
       if(!e.repeat&&e.code==='KeyE'){this.resume();return true}
-      if(!e.repeat&&e.code==='KeyB'){this.act(this.reader.holding?'close':'take');return true}
+      if(e.code==='KeyT'||e.code==='KeyB'){
+        if(!e.repeat)this.act(this.reader.holding?'close':'take')
+        return true
+      }
     }
     if(e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLSelectElement)return false
     if(((e.code==='KeyC'||e.code==='Tab') && this.mode==='catalogue')||(e.code==='KeyH'&&this.mode==='help')||
@@ -205,16 +208,24 @@ export class Game {
       case 'look':this.input.lock();break
       case 'interact':this.interact();break
       case 'close':this.resume();break
+      case 'take-or-wait':
       case 'take':{
-        if(this.reader.address)s.take(this.reader.address)
+        const hit=this.reader.address ? null : s.hit()
+        const book=this.reader.address ?? (hit?.kind==='book'?hit.address:null)
+        if(!book) {
+          if(name==='take-or-wait')this.show('time')
+          break
+        }
+        const message=s.held?'Book swapped.':'Book taken.'
+        if(!s.take(book))break
         this.resume()
         this.sound.slide()
-        this.hud.notify(touch?'Book taken. Face the chasm at the rail to toss it.':'Book taken. Press B to read or Q at the rail to toss it.')
+        this.hud.notify(message+(touch?' Face the chasm at the rail to toss it.':' Press B to read or Q at the rail to toss it.'))
         break
       }
       case 'held':
         if(s.held)this.read(s.held)
-        else this.hud.notify('Open a volume and choose Take book to carry it.')
+        else this.hud.notify(touch?'Open a volume and choose Take book to carry it.':'Aim at a book and press T to take it.')
         break
       case 'return':
         if(!s.held){this.hud.notify('You aren’t carrying a book.');break}

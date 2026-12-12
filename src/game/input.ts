@@ -197,7 +197,7 @@ export class Input {
     }
     const shortcut:Record<string,string>={
       KeyE:'interact',Space:'interact',KeyB:'held',KeyQ:'toss',KeyR:'return',KeyF:'fullscreen',
-      KeyT:'time',KeyM:'sound',KeyH:'help',KeyP:'pause',Escape:'pause',Tab:'catalogue',KeyC:'catalogue'
+      KeyT:'take-or-wait',KeyM:'sound',KeyH:'help',KeyP:'pause',Escape:'pause',Tab:'catalogue',KeyC:'catalogue'
     }
     if(shortcut[code]) {
       e.preventDefault()

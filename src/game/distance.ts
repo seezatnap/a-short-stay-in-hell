@@ -14,11 +14,12 @@ export type Destination = {
 export function floorDifference(a:Floor,b:Floor) {
   const sign=a.compare(b)
   if(!sign)return {sign:0,levels:0,log10:-Infinity}
-  const high=sign>0?a.digits:b.digits
-  const low=sign>0?b.digits:a.digits
+  const high=sign>0?a:b
+  const low=sign>0?b:a
+  const width=high.widthWith(low)
   let borrow=0, fraction=0, leading=0, place=0
-  for(let i=0;i<high.length;i++) {
-    let digit=high[high.length-1-i]-(low[low.length-1-i]??0)-borrow
+  for(let i=0;i<width;i++) {
+    let digit=high.digit(i)-low.digit(i)-borrow
     borrow=Number(digit<0)
     digit+=borrow*BASE
     fraction=digit+fraction/BASE

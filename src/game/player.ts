@@ -19,7 +19,7 @@ export class Player {
   y = 0
   yaw = .247
   pitch = -.078
-  floor = Floor.decimal(1)
+  floor = Floor.prime()
   flight: Flight = 0
   distance = 0
   velocity = 0

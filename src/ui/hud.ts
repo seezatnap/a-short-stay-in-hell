@@ -29,7 +29,7 @@ export class Hud {
           ${bookLink}
         </div>
         <div class="time-strip">
-          <button class="time-display" data-action="time" title="Wait or rest (T)">
+          <button class="time-display" data-action="time" title="Wait or rest">
             <span id="sun"></span><span id="time"></span><span class="time-divider"></span><span id="day" class="caps"></span>
           </button>
           <div class="toolbar">
@@ -39,7 +39,13 @@ export class Hud {
         </div>
       </header>
       <div class="reticle"></div>
-      <div id="prompt" hidden><button data-action="interact"><span class="prompt-key">${key('E')}</span><span id="verb"></span></button><div id="coordinates"></div></div>
+      <div id="prompt" hidden>
+        <div class="prompt-actions">
+          <button data-action="interact"><span class="prompt-key">${key('E')}</span><span id="verb"></span></button>
+          <button id="take-target" data-action="take" aria-keyshortcuts="T" hidden><span class="prompt-key">${key('T')}</span><span id="take-verb"></span></button>
+        </div>
+        <div id="coordinates"></div>
+      </div>
       <div id="waypoint" hidden><i></i><span id="wp-label"></span></div>
       <div id="toast" role="status" aria-live="polite" hidden></div>
       <div id="night" hidden>Lights out <button data-action="dawn">${key('T')} Wait until 6 AM</button></div>
@@ -98,10 +104,13 @@ export class Hud {
     fill(el('location-zone'),loc)
     const coords=hit?.kind==='book'?`Aisle ${two(hit.address.aisle)} · Shelf ${two(hit.address.shelf)} · Slot ${two(hit.address.slot)}`:''
     const verb=s.action(hit)
-    const signature=verb+coords
+    const take=hit?.kind==='book'?(s.held?'Swap':'Take'):''
+    const signature=verb+coords+take
     if(signature!==this.lastInteract) {
       this.lastInteract=signature
       fill(el('verb'),verb)
+      fill(el('take-verb'),take)
+      el('take-target').hidden=!take
       fill(el('coordinates'),coords)
       el('prompt').hidden=!hit
     }

@@ -21,7 +21,7 @@ class Scanner {
       this.abort=()=>reject(new Error('Search closed.'))
       this.worker.onerror=()=>reject(new Error('Unable to search these shelves. Please retry.'))
       this.worker.onmessage=({data})=>data.error?reject(new Error(data.error)):resolve(data.offset)
-      this.worker.postMessage({digits:a.floor.digits,aisle:a.aisle,shelf:a.shelf,slot:a.slot})
+      this.worker.postMessage({padding:a.floor.padding,digits:a.floor.digits,aisle:a.aisle,shelf:a.shelf,slot:a.slot})
     })
   }
   close() {

@@ -10,6 +10,7 @@ import { Session } from '../src/game/session.ts'
 
 test('light-year exponents on ordinary, adjacent enormous and extreme floors',()=>{
   const p=new Session().player
+  p.floor=Floor.decimal(1)
   const a={floor:Floor.decimal(41),aisle:12,shelf:61,slot:0}
   const loc=spineLocation(a,p.z)
   const expected=Math.hypot(p.x,loc.z-p.z,40*LEVEL+loc.y-p.eye)
@@ -26,6 +27,30 @@ test('light-year exponents on ordinary, adjacent enormous and extreme floors',()
   const result=distanceTo(p,{...a,floor:top})
   assert.equal(result.sign,1)
   assert(Math.abs(result.exponent-(FLOOR_BYTES*Math.log10(95)+Math.log10(LEVEL/LIGHT_YEAR)))<1e-8)
+})
+
+test('PRIME splits all floors exactly in half and nearby distances retain their signs',()=>{
+  const p=new Session().player
+  assert.equal(p.floor.label,'PRIME')
+  assert(p.floor.raw().every(d=>d===47))
+  assert(!p.floor.top && !p.floor.bottom)
+  assert.equal(p.floor.digits.length,0)
+  const bottom=Floor.decimal(0)
+  const top=Floor.fromDigits(new Uint8Array(FLOOR_BYTES).fill(94))
+  const below=floorDifference(bottom,p.floor)
+  const above=floorDifference(top,p.floor)
+  assert.equal(below.sign,-1)
+  assert.equal(above.sign,1)
+  assert.equal(below.log10,above.log10)
+  assert(Math.abs(above.log10-(FLOOR_BYTES*Math.log10(95)-Math.log10(2)))<1e-8)
+  for(const n of [-4513,-48,-47,-1,0,1,47,48,4513]) {
+    const target=Floor.prime(n)
+    assert.equal(target.compare(p.floor),Math.sign(n))
+    assert(Math.abs(floorDifference(target,p.floor).levels-n)<1e-9)
+    assert(Math.abs(floorDifference(p.floor,target).levels+n)<1e-9)
+    assert(target.step(-1).equals(Floor.prime(n-1)))
+    assert(target.step(1).equals(Floor.prime(n+1)))
+  }
 })
 
 test('outward scan includes all nearer spines even across levels, station gaps and circuit boundaries',()=>{
@@ -99,11 +124,11 @@ test('literal case, whitespace and matches spanning rendered lines and pages',()
   }
 })
 
-test('waypoints can be followed through doorways and repeated flights without doubling back',()=>{
-  for(const [x,z] of [[1.36,24.26],[-8.65,5],[-6.5,-3.03],[-4.53,-5.9],[-3.9,6]]) {
+test('waypoints work through doorways and repeated flights both above and below PRIME',()=>{
+  for(const floor of [Floor.prime(3),Floor.prime(-3)]) for(const [x,z] of [[1.36,24.26],[-8.65,5],[-6.5,-3.03],[-4.53,-5.9],[-3.9,6]]) {
     const s=new Session(),p=s.player
     place(p,x,z,p.floor)
-    const a={floor:Floor.decimal(4),aisle:0,shelf:23,slot:31}
+    const a={floor,aisle:0,shelf:23,slot:31}
     s.guideTo({address:a})
     for(let i=0;i<2200;i++) {
       const wp=s.waypoint()!

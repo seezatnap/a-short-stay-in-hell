@@ -62,8 +62,9 @@ export class Reader {
             <h2>Shelf ${two(a.shelf)} <i>·</i> Slot ${two(a.slot)}</h2></div>
           </div>
           <div class="reader-actions">
-            <button class="btn take" data-action="${this.holding?'return':'take'}">
-              ${icon(this.holding?'back':this.s.held?'swap':'volume',17)} ${this.holding?'Return book':this.s.held?'Swap book':'Take book'}</button>
+            <button class="btn take" data-action="${this.holding?'return':'take'}" ${this.holding?'':'aria-keyshortcuts="T"'}>
+              ${icon(this.holding?'back':this.s.held?'swap':'volume',17)} ${this.holding?'Return book':this.s.held?'Swap book':'Take book'}
+              ${this.holding?'':'<kbd aria-hidden="true">T</kbd>'}</button>
             ${iconButton('save-book','download','Download book or location',19)}
             ${iconButton('close','close','Close book (Esc)')}
           </div>
@@ -185,7 +186,9 @@ export class Reader {
   }
 
   key(e:KeyboardEvent) {
-    if(e.target===el('number'))return false
+    // An invalid character can erase a selected page number before the browser
+    // rejects it. Keep reader shortcuts inert while editing this field.
+    if(e.target===el('number'))return e.key.length===1 && !/[0-9]/.test(e.key)
     switch(e.code) {
       case 'ArrowRight':case 'PageDown':case 'KeyD':case 'Space':this.turn(1);break
       case 'ArrowLeft':case 'PageUp':case 'KeyA':this.turn(-1);break

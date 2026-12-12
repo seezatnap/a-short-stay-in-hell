@@ -61,8 +61,11 @@ header .book-link::before {content:"";height:19px;width:1px;background:#fff7df61
 .reticle::before {content:"";position:absolute;inset:-8px;border:1px solid #fff9e4;border-radius:50%;box-shadow:0 0 4px #2617079f;transform:scale(.43);opacity:0;transition:.13s}
 .targeting .reticle::before {transform:scale(1);opacity:1}
 #prompt {position:absolute;top:calc(50% + 31px);left:50%;transform:translateX(-50%);display:flex;align-items:center;flex-direction:column;white-space:nowrap}
+.prompt-actions {display:flex;gap:6px}
 #prompt button {gap:10px;background:#171a14db;border-radius:6px;font:500 14px/1 Inter,sans-serif;border:1px solid #fcf4df55;padding:8px 14px 8px 8px;box-shadow:0 4px 28px #110f0a44}
 #prompt kbd {color:var(--ink);background:var(--ivory);text-shadow:none;font-weight:700}
+#prompt button:hover {background:#171a14;border-color:var(--gold)}
+#hud:has(#take-target:not([hidden])) #night kbd {display:none}
 #coordinates {margin-top:8px;font:12px var(--mono);text-shadow:0 1px 3px #17100b,0 0 6px black}
 .control-strip,.small-hints {position:absolute;bottom:clamp(24px,4.25vh,52px);gap:clamp(16px,2.4vw,46px)}
 .control-strip {justify-content:center;left:0;right:0}

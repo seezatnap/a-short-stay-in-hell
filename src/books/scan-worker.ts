@@ -6,17 +6,16 @@ const worker = self as unknown as Worker
 const decoder = new TextDecoder()
 const position = new Uint8Array(N)
 let query=''
-let floorBytes=0
 worker.onmessage=({data})=>{
   if(typeof data==='string') {
     query=data
     return
   }
   try {
-    const {digits,aisle,shelf,slot}=data
-    position.fill(0,FLOOR_BYTES-floorBytes,FLOOR_BYTES)
-    floorBytes=digits.length
-    position.set(digits,FLOOR_BYTES-floorBytes)
+    const {padding,digits,aisle,shelf,slot}=data
+    const start=FLOOR_BYTES-digits.length
+    position.fill(padding,0,start)
+    position.set(digits,start)
     position[FLOOR_BYTES]=aisle
     position[FLOOR_BYTES+1]=shelf
     position[FLOOR_BYTES+2]=slot

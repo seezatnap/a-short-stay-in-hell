@@ -38,7 +38,9 @@
 .address-grid>div+div {border-left:1px solid #fff1cc4a}
 .address-grid strong {display:block;font:500 32px/1 var(--serif);margin-top:10px}
 .address-grid .long {font:13px/32px var(--mono);overflow-wrap:anywhere}
-.fields {display:grid;grid-template-columns:1.4fr repeat(3,1fr);gap:12px}
+.address-grid>div:first-child strong:not(.long) {font-size:clamp(15px,4.1vw,24px);line-height:32px}
+.fields {display:grid;grid-template-columns:1.65fr repeat(3,minmax(0,1fr));gap:12px}
+.fields label {min-width:0}
 .fields label {display:grid;gap:7px;color:#dfd5c1;text-transform:uppercase;font:11px/1.25 var(--mono);letter-spacing:.1em}
 .fields input {width:100%;font:15px var(--mono)}
 .book-search h3{font-size:23px}
@@ -75,6 +77,7 @@
   .slider output{width:54px}
   .menu-row{font-size:14px}
   .fields{gap:7px}
+  .fields input[name=floor] {font-size:13px}
   .book-search input{padding:8px}
   .panel .small-note{font-size:11px}
 }

@@ -87,6 +87,32 @@ test('coordinate carries and file round trips', () => {
   assert(top.step(-1).step(1).equals(top))
 })
 
+test('PRIME offsets preserve the original file format, including carries, borrows and absolute floor 47', () => {
+  assert.equal(Floor.parse('prime').label, 'PRIME')
+  assert.equal(Floor.parse('prime+1').label, 'PRIME+1')
+  assert.equal(Floor.parse('PRIME−1').label, 'PRIME-1')
+  assert.equal(Floor.parse('47').label, '47')
+  assert(!Floor.prime().equals(Floor.decimal(47)))
+  for (const value of ['PRIME1', 'PRIME+', 'PRIME--2', 'PRIME+0.1', 'PRIME-3317102156445313', '-9', '95.2']) {
+    assert.throws(() => Floor.parse(value))
+  }
+  for (const delta of [0,1,-1,47,-47,48,-48,4512,-4513,3317102156445312,-3317102156445312]) {
+    const floor = Floor.prime(delta)
+    assert(Floor.parse(floor.label).equals(floor))
+    const a = {floor, aisle:94, shelf:0, slot:17}
+    const bytes = position(a)
+    assert(bytes.subarray(0,FLOOR_BYTES-8).every(v=>v===47))
+    const low = bytes.subarray(FLOOR_BYTES-8,FLOOR_BYTES).reduce((n,d)=>n*95n+BigInt(d),0n)
+    assert.equal(low,(95n**8n-1n)/2n+BigInt(delta))
+    const imported = addressFrom(decodePosition(encodePosition(bytes)))
+    assert(same(a,imported))
+    assert.equal(imported.floor.label,floor.label)
+    assert.deepEqual(position(imported),bytes)
+    assert(floor.step(1).step(-1).equals(floor))
+    assert(floor.step(-1).step(1).equals(floor))
+  }
+})
+
 test('malformed lengths, alphabets, headers, and indices are rejected', () => {
   for (const n of [N-1,N+1]) {
     assert.throws(() => generate(new Uint8Array(n)))

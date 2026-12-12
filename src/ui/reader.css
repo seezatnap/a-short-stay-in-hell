@@ -10,6 +10,8 @@
 .read-address h2 i {font-style:normal;margin:0 3px;color:var(--gold)}
 .reader-actions,.read-tools {gap:10px}
 .reader-actions .take {padding:0 17px;height:40px;font-size:13px;border-radius:22px}
+.take kbd {height:20px;min-width:20px;padding:0 4px;background:none;border-color:#20251f66;box-shadow:none;font-size:11px}
+@media(max-width:615px),(pointer:coarse) {.take kbd {display:none}}
 #downloads {position:absolute;top:calc(100% + 14px);right:var(--pad);background:#222520;border:1px solid #f9e8c737;padding:7px;box-shadow:0 12px 55px #0007;border-radius:10px}
 #downloads button{width:100%;display:flex;align-items:center;gap:11px;padding:12px;text-align:left;border-radius:6px;font-size:13px}
 #downloads button:hover{background:#ffffff14}

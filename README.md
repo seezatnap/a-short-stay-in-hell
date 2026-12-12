@@ -9,15 +9,18 @@
 | Walk and sprint | WASD and Shift |
 | Look around | Mouse, drag or arrow keys |
 | Open a book or use a fixture | Click, E or Space |
-| Carry or reopen a book | B |
+| Take the highlighted or open book | T, or B in the reader |
+| Reopen a carried book | B |
 | Return or throw a carried book | R to return, Q at the railing to throw |
 | Open the catalogue | Tab or C |
-| Wait, mute, toggle fullscreen | T, M, F |
+| Wait, mute, toggle fullscreen | T away from a book, M, F |
 | Help and settings | H for help, Esc or P for the menu |
 
 In the reader, use the left and right arrows, A and D, the wheel or a swipe to turn pages. G selects a page, Home and End go to the first and last pages, V switches the spread, Z zooms and C returns to a highlighted match. Press E or Esc to close. On touchscreens, move with the stick and drag the view to look around.
 
-The lights switch on at 6 AM and off at 10 PM. Books thrown into the chasm reappear at dawn. Each floor wraps after 19 rest areas. There are five aisles between stations, and each aisle has shelves 00 through 94. The balconies across the chasm are scenery.
+You start on **PRIME**, the exact middle floor. The stairs lead to **PRIME+1** above and **PRIME-1** below. In the catalogue, use these labels or an absolute floor number counting from 00 at the bottom. Existing book addresses and saved locations still work.
+
+You can carry one book. Taking another returns the previous one to its shelf. The lights switch on at 6 AM and off at 10 PM. Books thrown into the chasm reappear at dawn. Each floor wraps after 19 rest areas. There are five aisles between stations, and each aisle has shelves 00 through 94. The balconies across the chasm are scenery.
 
 ## Catalogue
 

@@ -23,7 +23,7 @@ const controls= [
   [wasd, 'Move'],[key('Shift'),'Sprint'],[icon('mouse',22),'Click to look around'],
   [key('←')+key('↑')+key('↓')+key('→'),'Look with keys'],[key('E'),'Read or interact'],[key('Tab')+key('C'),'Catalogue'],
   [key('B'),'Read carried book'],[key('R'),'Return book'],[key('Q'),'Toss over railing'],
-  [key('T'),'Wait'],[key('M'),'Sound'],[key('F'),'Full screen'],
+  [key('T'),'Take book or wait'],[key('M'),'Sound'],[key('F'),'Full screen'],
   [key('H'),'Controls'],[key('Esc'),'Menu or close']
 ]
 
@@ -74,9 +74,10 @@ function catalogue(s:Session) {
     <form class="book-search" id="by-coordinates">
       <h3>Find by location</h3>
       <div class="fields">
-        <label>Floor<input aria-label="Floor" name="floor" type="text" inputmode="numeric" pattern="[0-9]{1,15}" maxlength="15" value="${floor}" placeholder="${p.floor.label}" ${floor?'required':''}></label>
+        <label>Floor<input aria-label="Floor" aria-describedby="floor-hint" name="floor" type="text" autocapitalize="characters" spellcheck="false" autocomplete="off" maxlength="22" value="${floor}" placeholder="${p.floor.label}" ${floor?'required':''}></label>
         ${(['aisle','shelf','slot'] as const).map((name,i)=>`<label>${name}<input name="${name}" type="number" min="0" max="94" required value="${a?.[name]??(i===0?aisleAt(p.z):0)}"></label>`).join('')}
       </div>
+      <p id="floor-hint" class="small-note">PRIME is the middle floor. Use PRIME+1 above or PRIME-1 below. Numbers alone count from the bottom floor, 00.</p>
       <div class="actions"><button class="btn secondary" type="submit">${icon('pin',17)} Find book</button></div>
     </form>`
 }
@@ -148,7 +149,8 @@ export class Panels {
       case 'help':return `
         ${caps('Field guide')}${header('Controls')}
         <div class="control-grid">${controls.map(([binding,caption])=>`<div><span class="keys">${binding}</span>${caption}</div>`).join('')}</div>
-        <p class="help-text">Click the scene to capture the mouse, or drag to look. Aim at a book and press E. Use ← and → to turn pages, G to jump, Z to zoom, and Home or End to reach either end.</p>
+        <p class="help-text">Aim at a book and press E to read it. Press T to take a highlighted or open book. When no book is selected, T opens the clock.</p>
+        <p class="help-text">Click the scene to capture the mouse, or drag to look. Use ← and → to turn pages, G to jump, Z to zoom, and Home or End to reach either end.</p>
         <p class="help-text touch-note">On touchscreens, drag the left stick to walk, push it to its edge to sprint, swipe elsewhere to look, and tap the hand to interact.</p>
         <div class="actions">${btn('close','Resume','play')}${btn('settings','Settings','tune','btn secondary')}</div>`
       case 'settings':return `
@@ -225,7 +227,7 @@ export class Panels {
       try {
         const fields=new FormData(form)
         const f=String(fields.get('floor'))
-        const floor=f===''&&this.s.player.floor.long ? this.s.player.floor : Floor.decimal(f)
+        const floor=f===''&&this.s.player.floor.long ? this.s.player.floor : Floor.parse(f)
         const get=(name:string)=>index(Number(fields.get(name)))
         this.result={kind:'location',address:{floor,aisle:get('aisle'),shelf:get('shelf'),slot:get('slot')}}
         this.open('result')

@@ -2,32 +2,63 @@ import { BASE, FLOOR_BYTES, join, split } from './format.ts'
 
 export const two = (n: number) => String(n).padStart(2, '0')
 
-/**
- * Common floors fit in a few digits. Keep only significant base-95 digits
- * between operations, including for the much longer results of inverse lookup.
- */
+// In base 95 the midpoint (95^FLOOR_BYTES - 1) / 2 is all 47s.
+const PRIME_DIGIT = (BASE - 1) / 2
+const SHORT_DIGITS = 8 // Even 95^8 - 1 fits exactly in a JS integer.
+
+/** Keep the common leading zeros or 47s implicit. A step near PRIME and a
+ * message to a scan worker both need only the few digits that changed. */
 export class Floor {
+  readonly padding: number
   readonly digits: Uint8Array
   readonly label: string
   readonly top: boolean
 
-  private constructor(digits: Uint8Array) {
-    this.digits = digits
+  private constructor(bytes: Uint8Array, padding = 0) {
+    // Full addresses, including those recovered from a book, set their own prefix.
+    if (bytes.length === FLOOR_BYTES) padding = bytes[0] === PRIME_DIGIT ? PRIME_DIGIT : 0
+    this.padding = padding
+    let start = 0
+    while (start < bytes.length && bytes[start] === padding) start++
+    const digits = this.digits = bytes.slice(start)
     this.top = digits.length === FLOOR_BYTES && digits.every(v => v === BASE - 1)
-    if (digits.length <= 8) {
-      this.label = digits.reduce((n, v) => n * 95n + BigInt(v), 0n).toString().padStart(2, '0')
+    if (digits.length <= SHORT_DIGITS) {
+      const n = digits.reduce((value, digit) => value * BASE + digit - padding, 0)
+      this.label = padding === PRIME_DIGIT
+        ? n === 0 ? 'PRIME' : 'PRIME' + (n > 0 ? '+' : '') + n
+        : String(n).padStart(2, '0')
     } else {
       this.label = '…' + Array.from(digits.slice(-3), two).join('·')
     }
   }
 
   static fromDigits(bytes: Uint8Array) {
-    const start = bytes.findIndex(v => v !== 0)
-    return new Floor(start < 0 ? new Uint8Array() : bytes.slice(start))
+    return new Floor(bytes)
+  }
+
+  static prime(offset = 0) {
+    const centre = (BASE ** SHORT_DIGITS - 1) / 2
+    if (!Number.isSafeInteger(offset) || Math.abs(offset) > centre) throw new RangeError('Invalid PRIME offset.')
+    let n = centre + offset
+    const tail = new Uint8Array(SHORT_DIGITS)
+    for (let i = tail.length - 1; i >= 0; i--) {
+      tail[i] = n % BASE
+      n = Math.floor(n / BASE)
+    }
+    return new Floor(tail, PRIME_DIGIT)
+  }
+
+  static parse(value: string) {
+    const s = value.trim().replace('−', '-')
+    const match = /^PRIME([+-]\d{1,16})?$/i.exec(s)
+    if (match) return Floor.prime(Number(match[1] ?? 0))
+    return Floor.decimal(s)
   }
 
   static decimal(s: string | number) {
-    if (!/^\d{1,15}$/.test(String(s))) throw new RangeError('Enter a floor of up to 15 digits, or load a position file.')
+    if (!/^\d{1,16}$/.test(String(s)) || Number(s) >= BASE ** SHORT_DIGITS) {
+      throw new RangeError('Enter PRIME, a floor such as PRIME-1, or a floor number. For longer addresses, load a .hell file.')
+    }
     const d = []
     let n = Number(s)
     while (n > 0) {
@@ -37,8 +68,8 @@ export class Floor {
     return new Floor(new Uint8Array(d.reverse()))
   }
 
-  get bottom() { return this.digits.length === 0 }
-  get long() { return this.digits.length > 8 }
+  get bottom() { return this.padding === 0 && this.digits.length === 0 }
+  get long() { return this.digits.length > SHORT_DIGITS }
 
   step(dir: 1 | -1) {
     if (dir === -1 ? this.bottom : this.top) return this
@@ -48,33 +79,41 @@ export class Floor {
       const sum = d[i] + dir
       if (sum >= 0 && sum < BASE) {
         d[i] = sum
-        return new Floor(d[0] === 0 ? d.slice(1) : d)
+        return new Floor(d, this.padding)
       }
       d[i] = dir === 1 ? 0 : BASE - 1
     }
     const carry = new Uint8Array(d.length + 1)
-    carry[0] = 1
-    return new Floor(carry)
+    carry[0] = this.padding + dir
+    carry.set(d, 1) // A borrow from PRIME's prefix leaves trailing 94s.
+    return new Floor(carry, this.padding)
+  }
+
+  /** Zero-based from the least significant digit. */
+  digit(place: number) {
+    const index = this.digits.length - 1 - place
+    return index < 0 ? this.padding : this.digits[index]
+  }
+
+  widthWith(other: Floor) {
+    return this.padding === other.padding ? Math.max(this.digits.length, other.digits.length) : FLOOR_BYTES
   }
 
   compare(other: Floor) {
     if (this === other) return 0
-    const a = this.digits, b = other.digits
-    if (a.length !== b.length) return Math.sign(a.length - b.length)
-    for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return Math.sign(a[i] - b[i])
+    for (let i = this.widthWith(other) - 1; i >= 0; i--) {
+      const diff = this.digit(i) - other.digit(i)
+      if (diff) return Math.sign(diff)
+    }
     return 0
   }
 
   equals(other: Floor) {
-    if (this === other) return true
-    const a = this.digits, b = other.digits
-    if (a.length !== b.length || this.label !== other.label) return false
-    for (let i = a.length - 1; i >= 0; i--) if (a[i] !== b[i]) return false
-    return true
+    return this.compare(other) === 0
   }
 
   raw() {
-    const bytes = new Uint8Array(FLOOR_BYTES)
+    const bytes = new Uint8Array(FLOOR_BYTES).fill(this.padding)
     bytes.set(this.digits, FLOOR_BYTES - this.digits.length)
     return bytes
   }
