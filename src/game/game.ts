@@ -325,9 +325,11 @@ export class Game {
         restored=revision!==s.revision
         if(!hurt && dive.incapacitated)this.sound.impact(false)
         if(hurt && day!==s.day)this.sound.chime()
-        if(!dive.active) {
+        if(hurt && !dive.incapacitated) {
           this.input.clear()
           this.dirty=true
+        }
+        if(!dive.active) {
           const floors=dive.floors.toLocaleString('en-US')
           this.hud.notify('6 AM · Fully healed · '+floors+(dive.floors===1?' floor':' floors')+' fallen',4200)
         }

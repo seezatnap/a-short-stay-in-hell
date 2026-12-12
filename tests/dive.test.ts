@@ -124,7 +124,7 @@ test('a catch on either balcony lands on the side, fades out, and heals exactly 
   }
 })
 
-test('a missed grab falls at terminal velocity until 06:00 on the following calendar day, exactly once',()=>{
+test('a missed grab wakes in free fall at dawn with the exact overnight drop counted once',()=>{
   for(const minutes of [0,73,359.8,DAWN,720,1320,1439.95,1439.999])for(const far of [true,false]) {
     const s=launch(minutes),p=s.player,d=p.dive
     const held={floor:p.floor,aisle:33,shelf:47,slot:84}
@@ -132,6 +132,7 @@ test('a missed grab falls at terminal velocity until 06:00 on the following cale
     s.discarded.push({...held,slot:2})
     s.guideTo({address:{...held,slot:32}})
     reach(s,far)
+    const x=p.x,z=p.z,yaw=p.yaw,pitch=p.pitch
     assert.equal(s.canToss,false)
     assert.equal(s.waypoint(),null)
     assert(d.grab(.1))
@@ -143,21 +144,86 @@ test('a missed grab falls at terminal velocity until 06:00 on the following cale
     assert(d.blood>0 && d.pool===0)
     d.update(s,2.46,0,0)
     assert.equal(d.fade,1)
-    d.update(s,3,0,0)
-    assert.equal(d.phase,'ground')
-    assert.equal(d.speed,0)
+    d.update(s,.54,0,0)
+    assert.equal(d.phase,'waking')
+    assert(d.outside && d.incapacitated && !d.canGrab)
+    assert.equal(d.blood+d.pool,0)
+    assert.equal(p.zone,'Chasm')
+    const duringFade=d.metres
+    d.update(s,.5,0,0)
+    assert(Math.abs(d.metres-duringFade-TERMINAL*.5)<1e-6)
+    d.update(s,1,0,0)
+    assert.equal(d.phase,'falling')
+    assert.equal(d.speed,TERMINAL)
     assert.equal(d.floors,floors)
     assert(Math.abs(d.metres-metres)<.000001)
+    assert(Math.abs(p.y-(floors*LEVEL-metres))<1e-6)
     assert.equal(p.floor.label,'PRIME-'+floors)
-    assert.equal(p.floor.side,far?'B':'A')
-    assert(p.canStand(p.x,p.z))
+    assert.equal(p.floor.side,'A')
+    assert.equal(d.targetSide,far?'B':'A')
+    assert(!p.canStand(p.x,p.z))
+    assert.deepEqual([p.x,p.z,p.yaw,p.pitch],[x,z,yaw,pitch])
+    assert(d.outside && d.flying && !d.incapacitated && d.canGrab)
     assert.equal(s.day,day+1)
     assert.equal(s.minutes,DAWN)
     assert.equal(s.light,true)
     assert.equal(s.held,held)
     assert.equal(s.discarded.length,0)
-    assert(s.waypoint())
-    assert.equal(d.fade+d.blood+d.pool,0)
+    assert.equal(s.waypoint(),null)
+    assert(!s.canToss && !s.hit() && !s.wait('dawn'))
+    assert.equal(d.fade+d.blood+d.pool+Math.abs(d.roll),0)
+    d.update(s,2,0,0)
+    assert(Math.abs(d.metres-metres-2*TERMINAL)<1e-6)
+    assert.equal(d.floors,Math.round((metres+2*TERMINAL)/LEVEL))
+    assert.equal(s.minutes,DAWN+2/60)
+  }
+})
+
+test('several misses keep steering and both grab targets available until a catch',()=>{
+  for(const side of ['A','B'] as const) {
+    const s=launch(720,side),p=s.player,d=p.dive
+    reach(s,true)
+    for(let i=0;i<3;i++) {
+      const before=d.metres
+      const remaining=s.untilTomorrow
+      const target=d.targetSide
+      assert(d.grab(.86))
+      assert(!d.grab(.05))
+      d.update(s,5.5,0,0)
+      assert.equal(s.day,i+2)
+      assert.equal(d.phase,'falling')
+      assert.equal(p.floor.side,side)
+      assert.equal(d.targetSide,target)
+      assert(Math.abs(d.metres-before-remaining*60*TERMINAL)<1e-6)
+      const z=p.z
+      d.update(s,1,0,1)
+      assert(p.z>z+5)
+      d.update(s,4,d.opposite?-1:1,0)
+      assert(!d.canJump && d.canGrab)
+      assert.notEqual(d.targetSide,target)
+    }
+    // Switch back to the opposite side. Only the successful grab actually
+    // changes coordinate frames and restores walking and book interactions.
+    d.update(s,4,1,0)
+    const landing=d.targetSide,level=p.floor.label,metres=d.metres
+    assert.notEqual(landing,side)
+    assert(d.grab(.06))
+    d.update(s,1.5,0,0)
+    assert(d.pool===1 && d.blood===1)
+    d.update(s,4,0,0)
+    assert.equal(s.day,5)
+    assert.equal(s.minutes,DAWN)
+    assert.equal(d.phase,'ground')
+    assert.equal(p.floor.side,landing)
+    assert.equal(p.floor.label,level)
+    assert.equal(d.metres,metres)
+    assert.equal(d.speed+d.pool+d.blood+d.fade,0)
+    assert(p.canStand(p.x,p.z))
+    p.yaw=Math.PI/2
+    p.move(.6,1,0,false)
+    assert(d.jump())
+    d.update(s,1,0,0)
+    assert(d.speed>0 && d.speed<5 && d.metres<1)
   }
 })
 
@@ -183,4 +249,11 @@ test('consecutive crossings return to the original gallery and descent stops at 
   assert.equal(d.floors,3)
   assert(p.floor.bottom)
   assert(!d.jump())
+  assert.equal(d.phase,'falling')
+  d.update(s,1,-1,0)
+  assert.equal(d.phase,'falling')
+  assert(d.canGrab && d.grab(.05))
+  d.update(s,6,0,0)
+  assert.equal(d.phase,'ground')
+  assert(p.floor.bottom)
 })

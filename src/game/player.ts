@@ -136,7 +136,7 @@ export class Player {
   }
 
   get zone() {
-    if (this.dive.flying || this.dive.phase==='dead') return 'Chasm'
+    if (this.dive.flying || this.dive.outside) return 'Chasm'
     const dz = this.z - station(this.z)
     if (Math.abs(dz) >= HALF_STATION) return 'Aisle'
     if (this.x > FOYER) return 'Station'

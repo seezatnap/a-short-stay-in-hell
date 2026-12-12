@@ -152,7 +152,7 @@ export class Panels {
       case 'help':return `
         ${caps('Field guide')}${header('Controls')}
         <div class="control-grid">${controls.map(([binding,caption])=>`<div><span class="keys">${binding}</span>${caption}</div>`).join('')}</div>
-        <p class="help-text">Face the chasm at the railing and press Space to jump. Steer with WASD or the stick. Get close to either side and press E or tap Grab rail. You have a 10% chance of landing. If you miss, you keep falling until 6 AM tomorrow.</p>
+        <p class="help-text">Face the chasm at the railing and press Space to jump. Steer with WASD or the stick. Get close to either side and press E or tap Grab rail. Each grab has a 10% chance of landing. If you miss, you wake at 6 AM still falling and can try again.</p>
         <p class="help-text">Aim at a book and press E to read it. Press T to take a highlighted or open book. When no book is selected, T opens the clock.</p>
         <p class="help-text">Click the scene to capture the mouse, or drag to look. Use ← and → to turn pages, G to jump, Z to zoom, and Home or End to reach either end.</p>
         <p class="help-text touch-note">On touchscreens, drag the left stick to walk, push it to its edge to sprint, swipe elsewhere to look, and tap the hand to interact.</p>

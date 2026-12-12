@@ -46,14 +46,16 @@ export class Dive {
   private fromRoll=0
   private toYaw=0
   private impactMetres=0
-  private far=false
+  private dawnMetres:number|null=null
 
   constructor(player:Player) { this.p=player }
 
   get active() { return this.phase!=='ground' }
   get flying() { return this.phase==='vault'||this.phase==='falling' }
   get incapacitated() { return this.active&&!this.flying }
-  get outside() { return this.phase==='falling'||this.phase==='dead' }
+  get outside() {
+    return this.phase==='falling'||this.phase==='dead'||(this.phase==='waking' && this.dawnMetres!==null)
+  }
   get canJump() {
     const p=this.p
     return !this.active && !p.flight && !p.floor.bottom && p.x>=RAIL-REACH && Math.sin(p.yaw)>.22
@@ -83,6 +85,7 @@ export class Dive {
     const p=this.p
     this.phase='vault'
     this.age=this.roll=this.metres=this.floors=this.speed=0
+    this.dawnMetres=null
     this.fromX=p.x
     p.bob=p.velocity=0
     this.vx=4.3
@@ -102,13 +105,13 @@ export class Dive {
   grab(roll?:number) {
     if(!this.canGrab)return false
     const p=this.p
-    this.far=this.opposite
     this.age=0
     this.fromPitch=p.pitch
     this.fromRoll=this.roll
     if((roll??Math.random())<CATCH_CHANCE) {
       this.phase='caught'
-      if(this.far)this.cross()
+      if(this.opposite)this.cross()
+      this.dawnMetres=null
       this.speed=0
       this.fromX=p.x
       this.fromY=p.y
@@ -128,16 +131,15 @@ export class Dive {
     const p=this.p
     const next=Math.round(metres/LEVEL)
     const drop=next-this.floors
-    if(drop) {
+    if(drop && !p.floor.bottom) {
       const floor=p.floor.step(-drop)
-      if(floor.bottom) {
-        this.floors+=Number(p.floor.label)
-        metres=this.floors*LEVEL
-      } else this.floors=next
+      this.floors+=floor.bottom?Number(p.floor.label):drop
       p.floor=floor
     }
     this.metres=metres
-    p.y=this.floors*LEVEL-metres
+    // At the finite lower bound the last address stays catchable. Keep
+    // moving through the shaft without inventing negative addresses.
+    p.y=next*LEVEL-metres
   }
 
   private steer(dt:number,forward:number,right:number) {
@@ -172,15 +174,19 @@ export class Dive {
   private recover(s:Session) {
     const p=this.p
     if(this.phase==='dead') {
-      this.descend(this.impactMetres+TERMINAL*s.untilTomorrow*60)
-      if(this.far)this.cross()
-      p.x=LANDING_X
-      p.yaw=Math.cos(p.yaw)>=0?.15:Math.PI-.15
+      // Preserve the shaft coordinates and heading. Only a catch changes
+      // galleries. Horizontal drift has died away during the night.
+      this.dawnMetres=this.impactMetres+TERMINAL*s.untilTomorrow*60
+      this.vx=this.vz=0
+      this.speed=TERMINAL
+      p.pitch=this.fromPitch
+    } else {
+      p.y=0
+      p.pitch=-.078
     }
     s.elapse(s.untilTomorrow)
     this.phase='waking'
-    this.age=this.roll=this.speed=p.y=p.bob=0
-    p.pitch=-.078
+    this.age=this.roll=p.bob=0
   }
 
   update(s:Session,dt:number,forward:number,right:number) {
@@ -204,6 +210,10 @@ export class Dive {
     if(this.phase==='falling') {
       this.age+=dt
       this.steer(dt,forward,right)
+      if(this.dawnMetres!==null) {
+        this.descend(this.dawnMetres+TERMINAL*this.age)
+        return
+      }
       const fall=descent(this.age)
       this.speed=fall.speed
       this.descend(fall.metres)
@@ -211,7 +221,6 @@ export class Dive {
         this.impactMetres=this.metres
         this.phase='dead'
         this.age=0
-        this.far=this.opposite
         this.fromPitch=p.pitch
         this.fromRoll=this.roll
       }
@@ -223,7 +232,7 @@ export class Dive {
       else {
         this.descend(this.impactMetres+TERMINAL*Math.min(this.age,BLACKOUT))
         p.pitch=mix(this.fromPitch,-1.34,smooth(this.age/.69))
-        this.roll=mix(this.fromRoll,this.far?1.12:-1.12,smooth(this.age/1.45))*p.motion
+        this.roll=mix(this.fromRoll,this.opposite?1.12:-1.12,smooth(this.age/1.45))*p.motion
       }
       if(this.age<BLACKOUT)return
       dt=this.age-BLACKOUT
@@ -231,8 +240,11 @@ export class Dive {
     }
     if(this.phase==='waking') {
       this.age+=dt
+      // Show the final seconds of the overnight drop during the fade-in.
+      // Control returns at exactly 06:00 with that full distance counted once.
+      if(this.dawnMetres!==null)this.descend(this.dawnMetres-TERMINAL*Math.max(0,WAKE-this.age))
       if(this.age>=WAKE) {
-        this.phase='ground'
+        this.phase=this.dawnMetres===null?'ground':'falling'
         this.age=0
       }
     }
