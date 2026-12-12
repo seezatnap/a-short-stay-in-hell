@@ -9,6 +9,9 @@
 | Walk and sprint | WASD and Shift |
 | Look around | Mouse, drag or arrow keys |
 | Open a book or use a fixture | Click, E or Space |
+| Jump over the railing | Space while close to the rail and facing the chasm |
+| Steer in free fall | WASD or the touch stick, relative to where you look |
+| Try to catch a balcony | E or the Grab rail button within 1.25 m of either edge |
 | Take the highlighted or open book | T, or B in the reader |
 | Reopen a carried book | B |
 | Return or throw a carried book | R to return, Q at the railing to throw |
@@ -18,17 +21,28 @@
 
 In the reader, use the left and right arrows, A and D, the wheel or a swipe to turn pages. G selects a page, Home and End go to the first and last pages, V switches the spread, Z zooms and C returns to a highlighted match. Press E or Esc to close. On touchscreens, move with the stick and drag the view to look around.
 
-You start on **PRIME**, the exact middle floor. The stairs lead to **PRIME+1** above and **PRIME-1** below. In the catalogue, use these labels or an absolute floor number counting from 00 at the bottom. Existing book addresses and saved locations still work.
+You start on **PRIME, side A**, at the middle of the library. The stairs lead to **PRIME+1** above and **PRIME-1** below. In the catalogue, choose a side and enter one of these labels or an absolute floor number counting from 00 at the bottom.
 
-You can carry one book. Taking another returns the previous one to its shelf. The lights switch on at 6 AM and off at 10 PM. Books thrown into the chasm reappear at dawn. Each floor wraps after 19 rest areas. There are five aisles between stations, and each aisle has shelves 00 through 94. The balconies across the chasm are scenery.
+You can carry one book. Taking another returns the previous one to its shelf. The lights switch on at 6 AM and off at 10 PM. Books thrown into the chasm reappear at dawn. Each side wraps after 19 rest areas. There are five aisles between stations, and each aisle has shelves 00 through 94. The opposing stair lobbies line up across the chasm every 320 metres.
+
+## Crossing the chasm
+
+Walking and sprinting stop at the rail. Jump to enter the shaft. The flight display shows your speed, floors passed and distance from each side. Steer back toward either railing to try one grab. Each attempt has a 10% chance of success.
+
+* A catch leaves you on your side on the balcony. You wake fully healed at the landing spot at 6 AM the next day.
+* If you miss, you die and keep falling until 6 AM the next day. You wake on the side you reached, on the floor nearest the end of the fall.
+
+While flying, one real second advances the library clock by one second. The fall accelerates toward 55 m/s. After a miss, the game applies that speed to the remaining time until recovery, counting 3.84 m per level. Both outcomes clear the blood, restore discarded books and leave your carried volume and catalogue route intact.
 
 ## Catalogue
 
-Each HELL/1 address specifies a floor, aisle, shelf and slot. It generates a reproducible volume of 410 pages, with 40 lines of 80 printable ASCII characters per page. The browser computes text and addresses locally. Save the complete text as a `.txt` file or the full address as a `.hell` file.
+Each HELL/1 address generates a reproducible volume of 410 pages, with 40 lines of 80 printable ASCII characters per page. The browser computes text and addresses locally. Save the complete text as a `.txt` file or the full address as a `.hell` file.
+
+**How the sides work.** Each physical level L pairs the original HELL/1 floor numbers 2L on side B and 2L + 1 on side A. Both galleries have all 95 aisles, each with 95 shelves of 95 books. The count of original floor numbers is odd, so the highest level has only side B. Every original address occurs once. The file format and book permutation are unchanged, so older `.hell` files still open the identical volume. For a handwritten absolute floor number from the one-sided layout, divide by two and round down. Choose B for an even original number or A for an odd one.
 
 * **Text match** searches books in order of straight-line distance to their spines. Case and spaces matter. A match can span printed lines or pages. Try `HEL` from the starting position. Long phrases can take impractically long to locate this way. The separately labelled verified match provides a book containing the text without claiming it is nearest.
 * **Exact book match** inverts one complete volume. Short input is padded on the right with spaces.
-* **Guide me** gives walking directions. An address can be far beyond a practical walking distance.
+* **Guide me** marks the route, including any required crossing and stair flights. An address can be far beyond a practical walking distance.
 
 ## Development
 
@@ -41,7 +55,7 @@ npm run test:browser
 npm run test:browser -- --webkit --no-bench
 ```
 
-The browser tests exercise the production bundle, including book generation and downloads, catalogue guidance, rapid stair travel, the daily cycle and touch controls. They save screenshots under `output/browser/`. Set `GAME_URL` to test a deployed build instead of starting the local preview.
+The browser tests exercise the production bundle, including book generation and downloads, catalogue guidance, rapid stair travel, the daily cycle, both outcomes of a grab, opposite lobby alignment and touch controls. They save screenshots under `output/browser/`. Use `npm run test:browser -- --dive-only` for just the chasm and crossing checks. Set `GAME_URL` to test a deployed build instead of starting the local preview.
 
 ## Hosting
 

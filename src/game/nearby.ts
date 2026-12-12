@@ -1,6 +1,6 @@
 import type { Address } from '../books/address.ts'
 import type { Eye } from './distance.ts'
-import { BASE_Y, BOOK_HEIGHT, LEVEL, LOOP, ROW, clamp, mod, spineLocation } from './layout.ts'
+import { BASE_Y, BOOK_HEIGHT, LEVEL, LOOP, ROW, SPAN, clamp, mod, spineLocation } from './layout.ts'
 
 const HEIGHT = BASE_Y+BOOK_HEIGHT/2
 const COLUMNS = 95*19*95 // vertical stacks of 5 spines in one circuit
@@ -40,6 +40,9 @@ function *vertical(p:Eye,dir:1|-1) {
   const initial=Math.floor(p.eye/LEVEL)
   const row=clamp(Math.ceil((p.eye-initial*LEVEL-HEIGHT)/ROW),0,5)
   let index=initial*5+row+(dir===1?0:-1)
+  // A viewer on the unpaired top balcony is above every row opposite.
+  if(dir<0 && p.floor.top)index=Math.min(index,4)
+  if(dir>0 && p.floor.bottom)index=Math.max(0,index)
   let floor=p.floor, level=0
   while(true) {
     const next=Math.floor(index/5)
@@ -73,7 +76,7 @@ export type Nearby = { address:Address, metres:number }
 
 /** One cursor per row within the current radius. Each unopened row is
  * bounded by its vertical separation alone. No full floor is materialized. */
-export function *nearestBooks(origin:Eye):Generator<Nearby,void> {
+function *gallery(origin:Eye):Generator<Nearby,void> {
   const p={x:origin.x,z:mod(origin.z,LOOP),eye:origin.eye,floor:origin.floor}
   const heights=rows(p)
   let next=heights.next().value
@@ -99,5 +102,24 @@ export function *nearestBooks(origin:Eye):Generator<Nearby,void> {
     const item=items.next()
     if(item.done)open.splice(k,1)
     else open[k].head=item.value
+  }
+}
+
+/** The opposite gallery faces back along z. Merge both sorted streams so
+ * a verified nearest match accounts for both sides of the chasm. */
+export function *nearestBooks(p:Eye):Generator<Nearby,void> {
+  const opposite=p.floor.opposite()
+  const here=gallery(p)
+  const there=gallery({x:SPAN-p.x,z:-p.z,eye:p.eye+(opposite?0:LEVEL),
+    floor:opposite??p.floor.step(-1).opposite()!})
+  let a=here.next().value,b=there.next().value
+  while(a||b) {
+    if(a && (!b||a.metres<=b.metres)) {
+      yield a
+      a=here.next().value
+    } else {
+      yield b!
+      b=there.next().value
+    }
   }
 }

@@ -3,7 +3,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Floor, type Address } from '../src/books/address.ts'
 import { FLOOR_BYTES } from '../src/books/format.ts'
-import { LEVEL, LOOP, spineLocation } from '../src/game/layout.ts'
+import { LEVEL, LOOP, SPAN, spineLocation } from '../src/game/layout.ts'
 import { LIGHT_YEAR, distanceTo, floorDifference } from '../src/game/distance.ts'
 import { nearestBooks } from '../src/game/nearby.ts'
 import { Session } from '../src/game/session.ts'
@@ -26,10 +26,10 @@ test('light-year exponents on ordinary, adjacent enormous and extreme floors',()
   p.floor=Floor.decimal(0)
   const result=distanceTo(p,{...a,floor:top})
   assert.equal(result.sign,1)
-  assert(Math.abs(result.exponent-(FLOOR_BYTES*Math.log10(95)+Math.log10(LEVEL/LIGHT_YEAR)))<1e-8)
+  assert(Math.abs(result.exponent-(FLOOR_BYTES*Math.log10(95)+Math.log10(LEVEL/2/LIGHT_YEAR)))<1e-8)
 })
 
-test('PRIME splits all floors exactly in half and nearby distances retain their signs',()=>{
+test('PRIME remains the middle HELL/1 address and nearby physical distances retain their signs',()=>{
   const p=new Session().player
   assert.equal(p.floor.label,'PRIME')
   assert(p.floor.raw().every(d=>d===47))
@@ -42,7 +42,7 @@ test('PRIME splits all floors exactly in half and nearby distances retain their 
   assert.equal(below.sign,-1)
   assert.equal(above.sign,1)
   assert.equal(below.log10,above.log10)
-  assert(Math.abs(above.log10-(FLOOR_BYTES*Math.log10(95)-Math.log10(2)))<1e-8)
+  assert(Math.abs(above.log10-(FLOOR_BYTES*Math.log10(95)-Math.log10(4)))<1e-8)
   for(const n of [-4513,-48,-47,-1,0,1,47,48,4513]) {
     const target=Floor.prime(n)
     assert.equal(target.compare(p.floor),Math.sign(n))
@@ -82,6 +82,46 @@ test('outward scan includes all nearer spines even across levels, station gaps a
     }
     assert.deepEqual(actual.sort(),brute.sort())
   }
+})
+
+test('opposing spines face back along z and nearest results are merged across both galleries',()=>{
+  const p=new Session().player
+  for(const s of ['A','B'] as const) {
+    p.floor=Floor.prime(0,s)
+    const a={floor:p.floor.opposite()!,aisle:94,shelf:69,slot:3}
+    const loc=spineLocation(a,-p.z)
+    const d=distanceTo(p,a)
+    assert.equal(d.sign,0)
+    assert.equal(d.metres,Math.hypot(SPAN-p.x,loc.z+p.z,loc.y-p.eye))
+    assert.equal(floorDifference(a.floor.step(-2),p.floor).levels,-2)
+    // Test the geometric search at mid-span where both galleries can
+    // appear early in the same result set, without scanning millions.
+    const eye={x:SPAN/2,z:23.8,eye:p.eye,floor:p.floor}
+    const seen=new Set()
+    const sides=new Set()
+    let last=0
+    for (const {address,metres} of nearestBooks(eye)) {
+      assert(metres>=last)
+      assert(Math.abs(metres-distanceTo(eye,address).metres)<1e-9)
+      last=metres
+      sides.add(address.floor.side)
+      const id=[address.floor.label,address.floor.side,address.aisle,address.shelf,address.slot].join('/')
+      assert(!seen.has(id))
+      seen.add(id)
+      if(seen.size===3000)break
+    }
+    assert.equal(sides.size,2)
+  }
+})
+
+test('the unpaired uppermost gallery can locate books on the highest opposite balcony',()=>{
+  const floor=Floor.fromDigits(new Uint8Array(FLOOR_BYTES).fill(94))
+  const p={floor,eye:1.62,x:SPAN-.2,z:25}
+  const first=nearestBooks(p).next().value!
+  assert.equal(first.address.floor.side,'A')
+  assert(first.address.floor.top)
+  assert.equal(floorDifference(first.address.floor,floor).levels,-1)
+  assert(Math.abs(first.metres-distanceTo(p,first.address).metres)<1e-8)
 })
 
 test('catalogue guidance preserves player position and tracks exactly one spine',()=>{

@@ -196,7 +196,7 @@ export class Input {
       return
     }
     const shortcut:Record<string,string>={
-      KeyE:'interact',Space:'interact',KeyB:'held',KeyQ:'toss',KeyR:'return',KeyF:'fullscreen',
+      KeyE:'interact',Space:this.p.dive.active||this.p.dive.canJump?'jump':'interact',KeyB:'held',KeyQ:'toss',KeyR:'return',KeyF:'fullscreen',
       KeyT:'take-or-wait',KeyM:'sound',KeyH:'help',KeyP:'pause',Escape:'pause',Tab:'catalogue',KeyC:'catalogue'
     }
     if(shortcut[code]) {
@@ -216,6 +216,6 @@ export class Input {
       this.lastUse+=dt
       this.compact=this.lastUse>7.5
     }
-    return this.p.move(dt,f,r,this.sprinting)
+    return {forward:f,right:r}
   }
 }

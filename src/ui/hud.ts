@@ -4,6 +4,7 @@ import { aisleAt, mod, PITCH, station } from '../game/layout.ts'
 import { type Session, timeLabel } from '../game/session.ts'
 import { type Hit } from '../game/player.ts'
 import { el, fill, icon, iconButton, key } from './icons.ts'
+import { ChasmHud, chasmHud } from './chasm.ts'
 
 const mark = `<div class="brand-mark">${icon('mark',41)}</div>`
 export const title = 'A Short Stay <i>in</i> Hell'
@@ -13,6 +14,7 @@ const control = (action:string,keys:string,label:string) => `<button type="butto
 
 export class Hud {
   root=el('hud')
+  private chasm:ChasmHud
   private lastLight:boolean|null=null
   private lastMute:boolean|null=null
   private timer=0
@@ -66,7 +68,9 @@ export class Hud {
         <div id="stick"><i></i></div>
         <button class="touch-use" data-action="interact" aria-label="Interact">${icon('hand',26)}</button>
         <button class="touch-catalogue" data-action="catalogue" aria-label="Catalogue">${icon('search',24)}</button>
-      </div>`
+      </div>
+      ${chasmHud}`
+    this.chasm=new ChasmHud()
   }
 
   notify(message:string,duration=3100) {
@@ -79,6 +83,7 @@ export class Hud {
 
   update(s:Session,hit:Hit|null,camera:T.PerspectiveCamera,compact:boolean,muted:boolean) {
     const p=s.player
+    this.chasm.update(this.root,p)
     this.root.classList.toggle('compact',compact)
     this.root.classList.toggle('targeting',!!hit)
     this.root.classList.toggle('carrying',!!s.held)
@@ -98,7 +103,7 @@ export class Hud {
     }
     fill(el('time'),timeLabel(s.minutes))
     fill(el('day'),'Day '+two(s.day))
-    fill(el('location-floor'),'Floor '+p.floor.label)
+    fill(el('location-floor'),'Floor '+p.floor.label+(p.dive.flying?'':' · '+p.floor.side))
     const zone=p.zone
     const loc=zone==='Aisle'?'Aisle '+two(aisleAt(p.z)):zone==='Station'?'Station '+two(mod(station(p.z)/PITCH,19)):zone
     fill(el('location-zone'),loc)
@@ -115,17 +120,17 @@ export class Hud {
       el('prompt').hidden=!hit
     }
     const inventory=el('inventory')
-    const code=s.held?[s.held.floor.label,s.held.aisle,s.held.shelf,s.held.slot,s.canToss].join('/'):''
+    const code=s.held?[s.held.floor.label,s.held.floor.side,s.held.aisle,s.held.shelf,s.held.slot,s.canToss].join('/'):''
     if(inventory.dataset.held!==code) {
       inventory.dataset.held=code
       inventory.hidden=!s.held
       if(s.held) inventory.innerHTML=`
-        <div class="inventory-label">${icon('volume',24)} <span>Carrying <strong>${two(s.held.aisle)} · ${two(s.held.shelf)} · ${two(s.held.slot)}</strong></span></div>
+        <div class="inventory-label">${icon('volume',24)} <span>Carrying <strong>${s.held.floor.side} · ${two(s.held.aisle)} · ${two(s.held.shelf)} · ${two(s.held.slot)}</strong></span></div>
         ${control('held',key('B'),'Read')}${control('return',key('R'),'Return')}${s.canToss?control('toss',key('Q'),'Toss'):''}`
     }
     const wp=s.waypoint()
     const node=el('waypoint')
-    if(!wp) {
+    if(!wp || (p.dive.canJump && s.destination?.floor.side!==p.floor.side)) {
       if(!node.hidden)node.hidden=true
       return
     }

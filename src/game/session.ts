@@ -44,10 +44,11 @@ export class Session {
   get light() { return this.minutes>=DAWN && this.minutes<DARK }
   get canToss() {
     const p=this.player
-    return Boolean(this.held && p.x>RAIL-1.9 && p.facing.x>.22 && !p.flight)
+    return Boolean(this.held && p.x>RAIL-1.9 && p.facing.x>.22 && !p.flight && !p.dive.active)
   }
   get missing() { return this.held ? [this.held,...this.discarded] : this.discarded }
   get nightWait() {return this.minutes<DAWN ? DAWN-this.minutes : DAY+DAWN-this.minutes}
+  get untilTomorrow() {return DAY+DAWN-this.minutes}
 
   /** Handle the 06:00 event once, including jumps that cross midnight. */
   elapse(minutes:number) {
@@ -65,6 +66,7 @@ export class Session {
   }
 
   wait(when:'dawn'|'night'|'hour') {
+    if(this.player.dive.active)return false
     if (when==='dawn') return this.elapse(this.nightWait)
     if (when==='night') return this.elapse(DARK-this.minutes+(this.minutes>=DARK?DAY:0))
     return this.elapse(60)
@@ -129,12 +131,13 @@ export class Session {
 
   waypoint():Waypoint|null {
     const target=this.destination
-    if(!target || (this.held && same(target,this.held)))return null
+    if(!target || this.player.dive.active || (this.held && same(target,this.held)))return null
     const p=this.player
     const base=station(p.z)
     const dz=p.z-base
     const point=(x:number,z:number,description:string,y=1.3)=>({x,y,z:z+base,description})
-    const up=target.floor.compare(p.floor)>0
+    const across=target.floor.side!==p.floor.side
+    const up=across?p.floor.bottom:target.floor.compare(p.floor)>0
     const lane=up?-6.84:-4.95
     if(p.flight){
       const enteredUp=p.flight===1
@@ -155,7 +158,11 @@ export class Session {
       if (dz<2 && p.x<-10.34) return point(-9.83,dz,'Washroom exit')
       return point(-4.08,door,'Foyer')
     }
-    const needsStairs=!p.floor.equals(target.floor)
+    if(across && !p.floor.bottom) {
+      if(p.x<.34)return point(1.43,Math.max(-6.7,Math.min(7.35,dz)),'Back to stacks')
+      return point(RAIL+.3,dz,'Cross to side '+target.floor.side)
+    }
+    const needsStairs=across||!p.floor.equals(target.floor)
     if (needsStairs) {
       if (dz>7.59||dz< -7.56) return point(1.36,-5.16,'Rest area')
       if (p.x< -4.32 && dz>-.1) return point(-3.42,dz,'Foyer')

@@ -1,4 +1,5 @@
 import { Floor, type Address } from '../books/address.ts'
+import { Dive } from './dive.ts'
 import {
   CEILING, DIVIDER, EYES, FOYER, HALF_STATION, LEVEL, LOOP, RADIUS, RAIL, STAIR_BACK,
   STAIR_END, STAIR_START, BACK_WALL, clamp, objects, spineAt, station,
@@ -20,6 +21,7 @@ export class Player {
   yaw = .247
   pitch = -.078
   floor = Floor.prime()
+  dive = new Dive(this)
   flight: Flight = 0
   distance = 0
   velocity = 0
@@ -31,6 +33,7 @@ export class Player {
   get facing() { return direction(this.yaw, this.pitch) }
 
   look(dx: number, dy: number) {
+    if (this.dive.incapacitated) return
     this.yaw = (this.yaw + dx) % (2 * Math.PI)
     this.pitch = clamp(this.pitch + dy, -1.546, 1.546)
   }
@@ -93,6 +96,7 @@ export class Player {
   }
 
   move(dt: number, forward: number, right: number, sprint: boolean) {
+    if (this.dive.active) return 0
     const speed = (sprint ? this.sprintSpeed : 3.55) / Math.max(1, Math.hypot(forward, right))
     const dx = (forward * Math.sin(this.yaw) + right * Math.cos(this.yaw)) * speed * dt
     const dz = (right * Math.sin(this.yaw) - forward * Math.cos(this.yaw)) * speed * dt
@@ -105,7 +109,7 @@ export class Player {
 
   pick(d: View = this.facing): Hit | null {
     const p = { x: this.x, y: this.eye, z: this.z - station(this.z) }
-    if (this.flight) return null
+    if (this.flight || this.dive.active) return null
     if (p.x > 0 && d.x < -.001) {
       const t = -p.x / d.x
       if (t < 3.65) {
@@ -132,6 +136,7 @@ export class Player {
   }
 
   get zone() {
+    if (this.dive.flying || this.dive.phase==='dead') return 'Chasm'
     const dz = this.z - station(this.z)
     if (Math.abs(dz) >= HALF_STATION) return 'Aisle'
     if (this.x > FOYER) return 'Station'

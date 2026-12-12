@@ -5,6 +5,10 @@ export const two = (n: number) => String(n).padStart(2, '0')
 // In base 95 the midpoint (95^FLOOR_BYTES - 1) / 2 is all 47s.
 const PRIME_DIGIT = (BASE - 1) / 2
 const SHORT_DIGITS = 8 // Even 95^8 - 1 fits exactly in a JS integer.
+const RADIX = BigInt(BASE)
+const SHORT_LIMIT = BASE ** SHORT_DIGITS
+const PRIME_LIMIT = (SHORT_LIMIT - 1) / 2
+export type Side = 'A' | 'B'
 
 /** Keep the common leading zeros or 47s implicit. A step near PRIME and a
  * message to a scan worker both need only the few digits that changed. */
@@ -13,6 +17,7 @@ export class Floor {
   readonly digits: Uint8Array
   readonly label: string
   readonly top: boolean
+  readonly side: Side
 
   private constructor(bytes: Uint8Array, padding = 0) {
     // Full addresses, including those recovered from a book, set their own prefix.
@@ -21,72 +26,99 @@ export class Floor {
     let start = 0
     while (start < bytes.length && bytes[start] === padding) start++
     const digits = this.digits = bytes.slice(start)
-    this.top = digits.length === FLOOR_BYTES && digits.every(v => v === BASE - 1)
-    if (digits.length <= SHORT_DIGITS) {
-      const n = digits.reduce((value, digit) => value * BASE + digit - padding, 0)
-      this.label = padding === PRIME_DIGIT
-        ? n === 0 ? 'PRIME' : 'PRIME' + (n > 0 ? '+' : '') + n
-        : String(n).padStart(2, '0')
-    } else {
-      this.label = '…' + Array.from(digits.slice(-3), two).join('·')
+    // HELL/1 keeps every original byte. Physical level L holds raw floors
+    // 2L (B) and 2L+1 (A), so the all-47s PRIME address stays on side A.
+    // 95 is odd, hence parity is just the parity of the digit sum.
+    let sum = (FLOOR_BYTES - digits.length) * padding
+    for (const d of digits) sum += d
+    this.side = sum % 2 ? 'A' : 'B'
+    const last = BASE - 1
+    this.top = digits.length === FLOOR_BYTES && digits.at(-1)! >= last - 1 &&
+      digits.subarray(0,-1).every(v => v === last)
+    if (digits.length <= SHORT_DIGITS + 1) {
+      // Only the short suffix needs integer conversion. PRIME is odd, so
+      // the offset of a B address is one less than twice its level offset.
+      const offset = digits.reduce((n, d) => n * RADIX + BigInt(d - padding), 0n)
+      const n = padding === PRIME_DIGIT ? (offset + BigInt(this.side === 'B')) / 2n : offset / 2n
+      if (padding === PRIME_DIGIT ? n >= -PRIME_LIMIT && n <= PRIME_LIMIT : n < SHORT_LIMIT) {
+        this.label = padding === PRIME_DIGIT
+          ? n === 0n ? 'PRIME' : 'PRIME' + (n > 0n ? '+' : '') + n
+          : String(n).padStart(2, '0')
+        return
+      }
     }
+    const tail = digits.slice(-3)
+    // Long division by two only needs the preceding digits' parity.
+    let carry = (sum - tail[0] - tail[1] - tail[2]) % 2
+    for (let i = 0; i < 3; i++) {
+      const v = carry * BASE + tail[i]
+      tail[i] = Math.floor(v / 2)
+      carry = v % 2
+    }
+    this.label = '…' + Array.from(tail, two).join('·')
   }
 
   static fromDigits(bytes: Uint8Array) {
     return new Floor(bytes)
   }
 
-  static prime(offset = 0) {
-    const centre = (BASE ** SHORT_DIGITS - 1) / 2
-    if (!Number.isSafeInteger(offset) || Math.abs(offset) > centre) throw new RangeError('Invalid PRIME offset.')
-    let n = centre + offset
-    const tail = new Uint8Array(SHORT_DIGITS)
-    for (let i = tail.length - 1; i >= 0; i--) {
-      tail[i] = n % BASE
-      n = Math.floor(n / BASE)
-    }
-    return new Floor(tail, PRIME_DIGIT)
+  static prime(offset = 0, side: Side = 'A') {
+    if (!Number.isSafeInteger(offset) || Math.abs(offset) > PRIME_LIMIT) throw new RangeError('Invalid PRIME offset.')
+    return new Floor(new Uint8Array(), PRIME_DIGIT).shift(2 * offset - Number(side === 'B'))
   }
 
-  static parse(value: string) {
+  static parse(value: string, side: Side = 'A') {
     const s = value.trim().replace('−', '-')
     const match = /^PRIME([+-]\d{1,16})?$/i.exec(s)
-    if (match) return Floor.prime(Number(match[1] ?? 0))
-    return Floor.decimal(s)
+    if (match) return Floor.prime(Number(match[1] ?? 0),side)
+    return Floor.decimal(s,side)
   }
 
-  static decimal(s: string | number) {
-    if (!/^\d{1,16}$/.test(String(s)) || Number(s) >= BASE ** SHORT_DIGITS) {
+  static decimal(s: string | number, side: Side = 'A') {
+    if (!/^\d{1,16}$/.test(String(s)) || Number(s) >= SHORT_LIMIT) {
       throw new RangeError('Enter PRIME, a floor such as PRIME-1, or a floor number. For longer addresses, load a .hell file.')
     }
     const d = []
-    let n = Number(s)
+    let n = BigInt(s) * 2n + BigInt(side === 'A')
     while (n > 0) {
-      d.push(n % BASE)
-      n = Math.floor(n / BASE)
+      d.push(Number(n % RADIX))
+      n /= RADIX
     }
     return new Floor(new Uint8Array(d.reverse()))
   }
 
-  get bottom() { return this.padding === 0 && this.digits.length === 0 }
-  get long() { return this.digits.length > SHORT_DIGITS }
+  get bottom() { return !this.padding && this.digits.length <= 1 && this.digit(0) <= 1 }
+  get long() { return this.label.startsWith('…') }
 
-  step(dir: 1 | -1) {
-    if (dir === -1 ? this.bottom : this.top) return this
-    const d = this.digits.slice()
-    let i = d.length - 1
-    for (; i >= 0; i--) {
-      const sum = d[i] + dir
-      if (sum >= 0 && sum < BASE) {
-        d[i] = sum
-        return new Floor(d, this.padding)
-      }
-      d[i] = dir === 1 ? 0 : BASE - 1
+  /** An odd count of raw floors leaves exactly one gallery at the very top. */
+  opposite() {
+    if (this.top && this.side === 'B') return null
+    return this.shift(this.side === 'A' ? -1 : 1)
+  }
+
+  /** Add a signed distance without walking through every intermediate floor. */
+  step(delta: number) {
+    if (!Number.isSafeInteger(2 * delta)) throw new RangeError('Invalid floor distance.')
+    if (!delta || (delta < 0 ? this.bottom : this.top)) return this
+    return this.shift(delta * 2)
+  }
+
+  private shift(delta: number): Floor {
+    if (!delta) return this
+    const size = Math.min(FLOOR_BYTES, Math.max(SHORT_DIGITS + 1, this.digits.length + 1))
+    const d = new Uint8Array(size).fill(this.padding)
+    d.set(this.digits, size - this.digits.length)
+    for (let i = size - 1; delta && i >= 0; i--) {
+      const sum = d[i] + delta % BASE
+      delta = Math.trunc(delta / BASE) + Math.floor(sum / BASE)
+      d[i] = (sum + BASE) % BASE
     }
-    const carry = new Uint8Array(d.length + 1)
-    carry[0] = this.padding + dir
-    carry.set(d, 1) // A borrow from PRIME's prefix leaves trailing 94s.
-    return new Floor(carry, this.padding)
+    if (delta < 0) return Floor.decimal(0,this.side)
+    if (delta > 0) {
+      d.fill(BASE - 1)
+      if(this.side === 'A') d[size-1]--
+    }
+    return new Floor(d, this.padding)
   }
 
   /** Zero-based from the least significant digit. */
@@ -106,6 +138,11 @@ export class Floor {
       if (diff) return Math.sign(diff)
     }
     return 0
+  }
+
+  compareLevel(other: Floor) {
+    return this.side === other.side ? this.compare(other) :
+      this.side === 'A' ? this.opposite()!.compare(other) : this.compare(other.opposite()!)
   }
 
   equals(other: Floor) {
@@ -134,7 +171,7 @@ export function same(a: Address, b: Address) {
 }
 
 export function addressLabel(a: Address) {
-  return `Floor ${a.floor.label} · Aisle ${two(a.aisle)} · Shelf ${two(a.shelf)} · Slot ${two(a.slot)}`
+  return `Floor ${a.floor.label} · Side ${a.floor.side} · Aisle ${two(a.aisle)} · Shelf ${two(a.shelf)} · Slot ${two(a.slot)}`
 }
 
 /** One worker per game. Cache the most recently used books so page turns and reopens are instant. */

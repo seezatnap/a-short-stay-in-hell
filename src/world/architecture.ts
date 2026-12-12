@@ -1,17 +1,46 @@
 import * as T from 'three'
-import { CEILING, GAP, LEVEL, RAIL, WIDTH } from '../game/layout.ts'
+import { CEILING, LEVEL, RAIL, SPAN, WIDTH } from '../game/layout.ts'
+import type { Dive } from '../game/dive.ts'
 import { Instances, farStacks } from './stacks.ts'
 import { type Palette } from './materials.ts'
 import { MeshWriter, type Point } from './mesh.ts'
 import { gradient, grain, line, rect, texture } from './paint.ts'
 
-const FAR_RAIL = WIDTH + GAP
-const FAR_SPINE = FAR_RAIL + WIDTH
+const FAR_RAIL = SPAN - RAIL
+const FAR_SPINE = SPAN
 const SKY_LENGTH = 358.4
+
+/** Repeat a gallery on both walls, reserving the walkable level for the
+ * detailed scene unless the player is out in the shaft. */
+export class GalleryLevels extends T.Group {
+  private home:Instances
+  private landing:Instances
+  constructor(template:T.Group,opposite=false) {
+    super()
+    const far=new Instances(template,85)
+    this.home=new Instances(template,84)
+    this.landing=new Instances(template,1)
+    const local=new T.Matrix4()
+    const across=new T.Matrix4().makeRotationY(Math.PI)
+    for(let i=-42;i<=42;i++) {
+      local.setPosition(0,i*LEVEL,0)
+      across.setPosition(SPAN,i*LEVEL,0)
+      far.push(opposite?local:across)
+      const layer=i===0?this.landing:this.home
+      layer.push(opposite?across:local)
+    }
+    this.add(far,this.home,this.landing)
+  }
+  update(dive:Dive) {
+    this.home.visible=dive.active
+    this.landing.visible=dive.outside
+  }
+}
 
 /** The opposing balconies are actual layered geometry. Long, repeated planes
  * are cheap and preserve parallax even at steep views into the chasm. */
 export class Abyss extends T.Group {
+  levels:GalleryLevels
   constructor(p:Palette) {
     super()
     const sky = new T.SphereGeometry(187,32,16).scale(-1,1,1)
@@ -40,31 +69,26 @@ export class Abyss extends T.Group {
     },1,false),far:true,blend:'add',opacity:.42})
 
     const b=new MeshWriter('far')
-    const edge = FAR_RAIL-.08
-    const width = FAR_SPINE-edge
+    const edge = SPAN-WIDTH-.023
+    const width = FAR_SPINE+.27-edge
     const len=SKY_LENGTH
-    const x0 = (FAR_SPINE+edge)/2
-    b.use('farStacks').face(FAR_SPINE,CEILING/2,0,len,CEILING,'-x',0xfff7ed,[0,0,56,1])
+    const x0 = edge+width/2
     b.use('farCeiling').face(x0,CEILING,0,width,len,'-y',0xfffdfa,[0,.5,1,56])
-    b.use('farConcrete').face(edge,-.2,0,len,.40,'-x',0xc9c4bb,[0,0,112,1])
-    b.use('far')
-    b.use('farCeiling').face(x0,0,0,width,len,'+y',0xb0b2ab,[0,.5,1,56])
+    b.use('farConcrete').face(edge,-.21,0,len,.42,'-x',0xc9c4bb,[0,0,112,1])
+    b.use('carpet').face(x0,0,0,width,len,'+y',0xffffff,[0,0,width/3.2,112])
     b.use('far')
     b.face(edge-.006,-.005,0,len,.076,'-x',0x64594c)
     b.face(edge-.01,-.35,0,len,.09,'-x',0x61594d)
     b.face(edge-.012,-.394,0,len,.03,'-x',0x342c23)
     b.face(edge-.006,-.063,0,len,.028,'-x',0xccc1a2)
     b.face(edge+.08,CEILING-.005,0,.19,len,'-y',0x655f55)
-    for(const [height,radius] of [[1.165,.055],[.68,.038],[.214,.033]]) {
-      b.face(FAR_RAIL-radius,height,0,len,radius*2,'-x',0x844435)
-      b.face(FAR_RAIL-radius-.003,height+radius*.6,0,len,radius*.61,'-x',0xc17c5d)
-      b.face(FAR_RAIL,height+radius,0,radius*2,len,'+y',0xb47152)
-      b.face(FAR_RAIL,height-radius,0,radius*2,len,'-y',0x4b2721)
-    }
+    for(const [height,radius] of [[1.165,.054],[.68,.037],[.214,.031]])
+      b.use('rail').tube([FAR_RAIL,height,-len/2],[FAR_RAIL,height,len/2],radius,railColor,12,false)
     for(let i=-112;i<=112;i++) {
       const z=i*1.60
-      b.face(FAR_RAIL-.04,.575,z,.071,1.15,'-x',0x804136)
+      b.use('rail').box(FAR_RAIL,.578,z,.078,1.156,.078,railColor,0,['+x','+y','-y'])
       if (i%4!==0) continue
+      b.use('far')
       const lx=FAR_SPINE-1.64
       b.face(lx,3.21,z,.33,2,'-y',0xfff6cc)
       b.face(lx-.17,3.265,z,2.02,.11,'-x',0xfffbdc)
@@ -72,19 +96,13 @@ export class Abyss extends T.Group {
       b.use('farGlow').face(lx-.2,3.04,z,4.86,1.72,'-x')
       b.use('far')
       if(i%8===0) {
-        const px = FAR_SPINE - .48
-        b.face(px,1.71,z+3.2,.285,3.42,'-x',0xb8af97)
-        b.face(px+.23,1.71,z+3.34,.46,3.42,'+z',0x766b57)
-        b.face(px+.23,1.71,z+3.05,.46,3.42,'-z',0x766b57)
         b.face(FAR_SPINE-1.84,3.235,z+3.2,3.6,.32,'+z',0x7d7667)
         b.face(FAR_SPINE-1.84,3.235,z+3.01,3.6,.32,'-z',0x7d7667)
         b.face(FAR_SPINE-1.84,3.075,z+3.1,3.6,.2,'-y',0x716757)
       }
     }
-    const decks = new Instances(b.build(p.list),85)
-    const transform = new T.Matrix4()
-    for(let i=-42;i<=42;i++) decks.push(transform.makeTranslation(0,i*LEVEL,0))
-    this.add(decks)
+    this.levels=new GalleryLevels(b.build(p.list),true)
+    this.add(this.levels)
   }
 }
 
@@ -192,7 +210,9 @@ export class Corridor extends T.Group {
     this.far=new Instances(unit(p,false),24)
     this.add(this.plates,this.near,this.far,this.horizon)
   }
-  update(z:number) {
+  update(z:number,dive:Dive) {
+    this.horizon.levels.update(dive)
+    this.plates.visible=this.near.visible=this.far.visible=!dive.outside
     const sector = Math.round(z/12.8)
     if (this.sector === sector) return
     this.sector=sector

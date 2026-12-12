@@ -4,6 +4,7 @@ import type { Address, Index, Floor } from '../books/address.ts'
 // book spines, x>0 heads for the chasm and y is up.
 export const WIDTH = 3.658
 export const GAP = 30.48
+export const SPAN = 2*WIDTH + GAP // distance from spine to opposing spine
 export const CEILING = 3.42
 export const LEVEL = 3.84
 export const RAIL = WIDTH - 0.075

@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { SPAN } from '../game/layout.ts'
 import { carpet, ceiling, concrete, grain, plaster, rect, rowBooks, spine, texture, tiles, wood } from './paint.ts'
 
 // The custom shader uses authored display-space swatches. Avoid dynamic point
@@ -72,6 +73,14 @@ const fragmentShader = /* glsl */`
     #else
       float x = vPos.x;
       float z = vPos.z;
+      // Instanced galleries on the other wall face the opposite direction.
+      // Light them in the same local frame as their walkable counterparts.
+      if(x > ${SPAN/2}) {
+        x=${SPAN}-x;
+        z=-z;
+        n.xz=-n.xz;
+        ray.xz=-ray.xz;
+      }
       float y = mod(vPos.y+.07,3.84)-.07;
       float localZ = mod(z+160.,320.)-160.;
       float station = 1.-smoothstep(7.95,8.05,abs(localZ));

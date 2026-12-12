@@ -5,7 +5,9 @@ import { Corridor } from './architecture.ts'
 import { Stacks } from './stacks.ts'
 import { Palette } from './materials.ts'
 import { ThrownBooks } from './props.ts'
-import { Station } from './station.ts'
+import { galleryWalls, Station } from './station.ts'
+import { station } from '../game/layout.ts'
+import { LandingPool } from './impact.ts'
 
 export class World {
   renderer: T.WebGLRenderer
@@ -15,7 +17,9 @@ export class World {
   stacks: Stacks
   corridor: Corridor
   station: Station
+  private galleries: ReturnType<typeof galleryWalls>
   thrown: ThrownBooks
+  private pool=new LandingPool()
   dayColor = new T.Color()
   quality = 1
   fov = 68
@@ -26,8 +30,9 @@ export class World {
     this.corridor = new Corridor(this.palette)
     this.stacks = new Stacks(this.palette)
     this.station = new Station(this.palette)
+    this.galleries=galleryWalls(this.palette)
     this.thrown=new ThrownBooks(this.palette)
-    this.scene.add(this.corridor,this.stacks,this.station,this.thrown)
+    this.scene.add(this.corridor,this.stacks,this.station,this.thrown,this.pool,this.galleries)
     this.camera.rotation.order='YXZ'
     this.resize()
   }
@@ -44,17 +49,24 @@ export class World {
   render(player:Player, dt:number, aim:Address|null, missing:Address[], revision:number, light:number, minutes:number, served:number) {
     const {x,eye,z,pitch,yaw,floor} = player
     this.camera.position.set(x,eye,z)
-    this.camera.rotation.set(pitch,-yaw,0,'YXZ')
+    this.camera.rotation.set(pitch,-yaw,player.dive.roll,'YXZ')
     this.palette.daylight.value=light
     const f=this.palette.fogTint.value
     this.dayColor.setRGB(f.x,f.y,f.z,T.SRGBColorSpace).multiplyScalar(.01+.99*light)
     this.renderer.setClearColor(this.dayColor)
-    this.corridor.update(z)
-    this.stacks.update(z,floor,aim,missing,revision,dt)
-    this.station.update(player,minutes)
-    this.thrown.update(player,dt)
-    this.station.tray.update(served,dt)
-    this.station.water.step(dt,light>0)
+    this.corridor.update(z,player.dive)
+    this.galleries.position.z=station(z)
+    this.galleries.update(player.dive)
+    this.pool.update(player,light)
+    this.stacks.visible=this.thrown.visible=!player.dive.outside
+    if(player.dive.outside)this.station.visible=false
+    else {
+      this.stacks.update(z,floor,aim,missing,revision,dt)
+      this.station.update(player,minutes)
+      this.thrown.update(player,dt)
+      this.station.tray.update(served,dt)
+      this.station.water.step(dt,light>0)
+    }
     this.renderer.render(this.scene,this.camera)
   }
 }

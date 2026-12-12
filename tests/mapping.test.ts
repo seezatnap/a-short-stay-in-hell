@@ -87,7 +87,7 @@ test('coordinate carries and file round trips', () => {
   assert(top.step(-1).step(1).equals(top))
 })
 
-test('PRIME offsets preserve the original file format, including carries, borrows and absolute floor 47', () => {
+test('paired PRIME offsets preserve the original file format, including carries and borrows', () => {
   assert.equal(Floor.parse('prime').label, 'PRIME')
   assert.equal(Floor.parse('prime+1').label, 'PRIME+1')
   assert.equal(Floor.parse('PRIME−1').label, 'PRIME-1')
@@ -96,20 +96,52 @@ test('PRIME offsets preserve the original file format, including carries, borrow
   for (const value of ['PRIME1', 'PRIME+', 'PRIME--2', 'PRIME+0.1', 'PRIME-3317102156445313', '-9', '95.2']) {
     assert.throws(() => Floor.parse(value))
   }
-  for (const delta of [0,1,-1,47,-47,48,-48,4512,-4513,3317102156445312,-3317102156445312]) {
-    const floor = Floor.prime(delta)
-    assert(Floor.parse(floor.label).equals(floor))
+  for (const side of ['A','B'] as const) for (const delta of [0,1,-1,47,-47,48,-48,4512,-4513,3317102156445312,-3317102156445312]) {
+    const floor = Floor.prime(delta,side)
+    assert(Floor.parse(floor.label,side).equals(floor))
+    assert.equal(floor.side,side)
     const a = {floor, aisle:94, shelf:0, slot:17}
     const bytes = position(a)
-    assert(bytes.subarray(0,FLOOR_BYTES-8).every(v=>v===47))
-    const low = bytes.subarray(FLOOR_BYTES-8,FLOOR_BYTES).reduce((n,d)=>n*95n+BigInt(d),0n)
-    assert.equal(low,(95n**8n-1n)/2n+BigInt(delta))
+    assert(bytes.subarray(0,FLOOR_BYTES-9).every(v=>v===47))
+    const low = bytes.subarray(FLOOR_BYTES-9,FLOOR_BYTES).reduce((n,d)=>n*95n+BigInt(d),0n)
+    assert.equal(low,(95n**9n-1n)/2n+2n*BigInt(delta)-BigInt(side==='B'))
     const imported = addressFrom(decodePosition(encodePosition(bytes)))
     assert(same(a,imported))
     assert.equal(imported.floor.label,floor.label)
     assert.deepEqual(position(imported),bytes)
     assert(floor.step(1).step(-1).equals(floor))
     assert(floor.step(-1).step(1).equals(floor))
+  }
+})
+
+test('A and B partition old HELL/1 floor ordinals, including the one unpaired top gallery', () => {
+  for(const ordinal of [0,1,2,3,93,94,95,96,9024,9025,857374,857375,12000001]) {
+    const bytes = at(ordinal*95**3+75)
+    const a=addressFrom(bytes)
+    assert.equal(a.floor.side,ordinal%2?'A':'B')
+    assert.equal(Number(a.floor.label),Math.floor(ordinal/2))
+    assert(a.floor.equals(Floor.decimal(Math.floor(ordinal/2),a.floor.side)))
+    assert.deepEqual(position(a),bytes)
+    const other=a.floor.opposite()!
+    assert(!same(a,{...a,floor:other}))
+    assert.equal(other.label,a.floor.label)
+    assert(other.opposite()!.equals(a.floor))
+    assert.equal(other.compareLevel(a.floor),0)
+    assert.deepEqual(position({...a,floor:other}),at((ordinal+(ordinal%2?-1:1))*95**3+75))
+  }
+  const top=Floor.fromDigits(new Uint8Array(FLOOR_BYTES).fill(94))
+  assert.equal(top.side,'B')
+  assert.equal(top.opposite(),null)
+  const lastA=top.step(-1).opposite()!
+  assert.equal(lastA.side,'A')
+  assert(lastA.top)
+  assert(lastA.step(1).equals(lastA))
+  assert(lastA.opposite()!.step(1).equals(top))
+  for (const side of ['A','B'] as const) {
+    const bottom=Floor.decimal(0,side)
+    assert(bottom.bottom)
+    assert(bottom.step(3274551).step(-4000000).equals(bottom))
+    assert(Floor.prime(0,side).step(-1237500).equals(Floor.prime(-1237500,side)))
   }
 })
 

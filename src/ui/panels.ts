@@ -24,6 +24,7 @@ const controls= [
   [key('←')+key('↑')+key('↓')+key('→'),'Look with keys'],[key('E'),'Read or interact'],[key('Tab')+key('C'),'Catalogue'],
   [key('B'),'Read carried book'],[key('R'),'Return book'],[key('Q'),'Toss over railing'],
   [key('T'),'Take book or wait'],[key('M'),'Sound'],[key('F'),'Full screen'],
+  [key('Space'),'Jump at railing'],[key('E'),'Grab a passing rail'],
   [key('H'),'Controls'],[key('Esc'),'Menu or close']
 ]
 
@@ -36,7 +37,7 @@ function choice(id:string,label:string,value:string|number,options:[string|numbe
 }
 
 function addressGrid(a:Address) {
-  return `<div class="address-grid">${[['Floor',a.floor.label],['Aisle',two(a.aisle)],['Shelf',two(a.shelf)],['Slot',two(a.slot)]].map(([k,v])=>`<div>${caps(k)}<strong class="${v.length>5?'long':''}">${v}</strong></div>`).join('')}</div>`
+  return `<div class="address-grid">${[['Floor',a.floor.label],['Side',a.floor.side],['Aisle',two(a.aisle)],['Shelf',two(a.shelf)],['Slot',two(a.slot)]].map(([k,v])=>`<div>${caps(k)}<strong class="${v.length>5?'long':''}">${v}</strong></div>`).join('')}</div>`
 }
 
 function distanceRow(s:Session,a:Address) {
@@ -75,6 +76,7 @@ function catalogue(s:Session) {
       <h3>Find by location</h3>
       <div class="fields">
         <label>Floor<input aria-label="Floor" aria-describedby="floor-hint" name="floor" type="text" autocapitalize="characters" spellcheck="false" autocomplete="off" maxlength="22" value="${floor}" placeholder="${p.floor.label}" ${floor?'required':''}></label>
+        <label>Side<select name="side">${['A','B'].map(side=>`<option ${side===p.floor.side?'selected':''}>${side}</option>`).join('')}</select></label>
         ${(['aisle','shelf','slot'] as const).map((name,i)=>`<label>${name}<input name="${name}" type="number" min="0" max="94" required value="${a?.[name]??(i===0?aisleAt(p.z):0)}"></label>`).join('')}
       </div>
       <p id="floor-hint" class="small-note">PRIME is the middle floor. Use PRIME+1 above or PRIME-1 below. Numbers alone count from the bottom floor, 00.</p>
@@ -100,6 +102,7 @@ function resultPanel(s:Session,r:CatalogueResult) {
     ${matchLine(r)}
     ${addressGrid(a)}
     ${distanceRow(s,a)}
+    ${a.floor.side!==s.player.floor.side?'<p class="small-note">Across the chasm. Jump at the rail and steer to the far balcony. A grab has a 10% chance of success. You’ll need the stairs to regain lost height.</p>':''}
     ${note?`<p class="small-note">${note}</p>`:''}
     ${a.floor.long?'<p class="small-note">Only the last three base-95 digits of the floor are shown. Save the location for the full address.</p>':''}
     <div class="actions">${following?btn('stop-guide','Hide guide','close'):btn('guide-result','Guide me','guide')}${btn('save-result','Save location','download','btn secondary')}</div>
@@ -140,15 +143,16 @@ export class Panels {
         ${caps('Day '+two(s.day)+' &nbsp; / &nbsp; '+timeLabel(s.minutes))}
         <div class="pause-heading">${header('Paused')}${bookLink}</div>
         <div class="menu-rows">
-          ${row('catalogue','Catalogue','search','Locate a volume and follow directions')}
-          ${s.held?row('held','Read carried book','volume',addressLabel(s.held)):''}
-          ${row('time','Wait','clock')}
+          ${p.dive.active?'':row('catalogue','Catalogue','search','Locate a volume and follow directions')}
+          ${s.held&&!p.dive.active?row('held','Read carried book','volume',addressLabel(s.held)):''}
+          ${p.dive.active?'':row('time','Wait','clock')}
           ${row('help','Controls','keyboard')}${row('settings','Settings','tune')}
         </div>
         <div class="actions">${btn('close','Resume','play')}${btn('fullscreen',document.fullscreenElement?'Exit full screen':'Full screen',document.fullscreenElement?'minimize':'full','btn secondary')}</div>`
       case 'help':return `
         ${caps('Field guide')}${header('Controls')}
         <div class="control-grid">${controls.map(([binding,caption])=>`<div><span class="keys">${binding}</span>${caption}</div>`).join('')}</div>
+        <p class="help-text">Face the chasm at the railing and press Space to jump. Steer with WASD or the stick. Get close to either side and press E or tap Grab rail. You have a 10% chance of landing. If you miss, you keep falling until 6 AM tomorrow.</p>
         <p class="help-text">Aim at a book and press E to read it. Press T to take a highlighted or open book. When no book is selected, T opens the clock.</p>
         <p class="help-text">Click the scene to capture the mouse, or drag to look. Use ← and → to turn pages, G to jump, Z to zoom, and Home or End to reach either end.</p>
         <p class="help-text touch-note">On touchscreens, drag the left stick to walk, push it to its edge to sprint, swipe elsewhere to look, and tap the hand to interact.</p>
@@ -227,7 +231,10 @@ export class Panels {
       try {
         const fields=new FormData(form)
         const f=String(fields.get('floor'))
-        const floor=f===''&&this.s.player.floor.long ? this.s.player.floor : Floor.parse(f)
+        const side=fields.get('side')==='B'?'B':'A'
+        const here=this.s.player.floor
+        const floor=f===''&&here.long ? (here.side===side?here:here.opposite()) : Floor.parse(f,side)
+        if(!floor)throw new Error('Only side B exists on the highest floor.')
         const get=(name:string)=>index(Number(fields.get(name)))
         this.result={kind:'location',address:{floor,aisle:get('aisle'),shelf:get('shelf'),slot:get('slot')}}
         this.open('result')

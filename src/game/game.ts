@@ -2,6 +2,7 @@ import { Library, same, type Address, type Floor } from '../books/address.ts'
 import { type View } from './player.ts'
 import { Session, requests, timeLabel } from './session.ts'
 import { Input } from './input.ts'
+import { CATCH_CHANCE, TERMINAL } from './dive.ts'
 import { World } from '../world/scene.ts'
 import { Sound } from './audio.ts'
 import { readOptions, saveOptions, type Settings } from './options.ts'
@@ -14,7 +15,7 @@ import { setAnalytics } from '../analytics.ts'
 
 function address(a:Address|null) {
   if(!a)return null
-  return {floor:a.floor.label,aisle:a.aisle,shelf:a.shelf,slot:a.slot}
+  return {floor:a.floor.label,side:a.floor.side,aisle:a.aisle,shelf:a.shelf,slot:a.slot}
 }
 const pretty=(v:number)=>Math.round(v*1000)/1000
 const dialogs: Panel[]=['pause','time','bed','help','settings','catalogue','kiosk','rules']
@@ -168,6 +169,15 @@ export class Game {
 
   private interact(ray?:View) {
     const s=this.session
+    const dive=s.player.dive
+    if(dive.active) {
+      if(dive.canGrab && dive.grab()) {
+        this.input.clear()
+        this.sound.impact(dive.phase==='caught')
+        this.dirty=true
+      }
+      return
+    }
     const hit=s.hit(ray)
     if(!hit) {
       if(!ray && s.player.pick()?.kind!=='submit')this.hud.notify('Aim at a nearby book or a station fixture.')
@@ -202,9 +212,21 @@ export class Game {
     const s=this.session
     const touch=matchMedia('(pointer:coarse)').matches
     this.dirty=true
+    const dive=s.player.dive
+    if(dive.active) {
+      if(dive.incapacitated && name!=='sound' && name!=='fullscreen')return
+      if(!['pause','close','sound','help','look','fullscreen','settings','interact'].includes(name))return
+    }
     if(this.mode==='reader'&&this.reader.act(name))return
     if(dialogs.includes(name as Panel)) {this.show(name as Panel);return}
     switch(name) {
+      case 'jump':
+        if(this.mode==='playing' && dive.jump()) {
+          el('toast').hidden=true
+          this.sound.drop()
+          this.triggered=true
+        }
+        break
       case 'look':this.input.lock();break
       case 'interact':this.interact();break
       case 'close':this.resume();break
@@ -289,17 +311,34 @@ export class Game {
   private update(dt:number) {
     const s=this.session,p=s.player
     if(this.mode!=='playing')return
-    const distance=this.input.step(dt)
+    const {forward,right}=this.input.step(dt)
+    const dive=p.dive
+    const inAir=dive.active
+    const distance=inAir?0:p.move(dt,forward,right,this.input.sprinting)
     if(s.served>=0 && Math.abs(p.z-station(p.z))>8)s.served=-1
-    if(this.triggered || this.manual) {
-      const restored=s.elapse(dt*s.rate)
+    if(this.triggered || this.manual || inAir) {
+      let restored=false
+      if(inAir) {
+        const revision=s.revision,day=s.day
+        const hurt=dive.incapacitated
+        dive.update(s,dt,forward,right)
+        restored=revision!==s.revision
+        if(!hurt && dive.incapacitated)this.sound.impact(false)
+        if(hurt && day!==s.day)this.sound.chime()
+        if(!dive.active) {
+          this.input.clear()
+          this.dirty=true
+          const floors=dive.floors.toLocaleString('en-US')
+          this.hud.notify('6 AM · Fully healed · '+floors+(dive.floors===1?' floor':' floors')+' fallen',4200)
+        }
+      } else restored=s.elapse(dt*s.rate)
       if(restored)this.world.thrown.reset()
       if(this.lastLight!==s.light||restored) {
         this.lastLight=s.light
         this.dirty=true
-        if(!this.manual)this.hud.notify(s.light?'6 AM. All discarded books have returned.':'10 PM. The lights go out.')
+        if(!inAir&&!this.manual)this.hud.notify(s.light?'6 AM. All discarded books have returned.':'10 PM. The lights go out.')
       }
-      this.sound.update(distance,this.input.sprinting,p.zone!=='Aisle',s.light,p.x,false)
+      this.sound.update(distance,this.input.sprinting,p.zone!=='Aisle',s.light,p.x,dive.incapacitated && dive.phase!=='waking',dive.speed/TERMINAL)
     }
     if(this.lastFloor!==p.floor) {
       this.lastFloor=p.floor
@@ -313,7 +352,7 @@ export class Game {
   private render(dt:number) {
     const s=this.session,p=s.player,c=this.world.camera
     const hit=s.hit()
-    const change=this.dirty || p.x!==c.position.x || p.z!==c.position.z || Math.abs(p.eye-c.position.y)>.0001 ||
+    const change=this.dirty || (this.mode==='playing' && p.dive.active) || p.x!==c.position.x || p.z!==c.position.z || Math.abs(p.eye-c.position.y)>.0001 ||
       p.pitch!==c.rotation.x || p.yaw!==-c.rotation.y
     this.still=change?0:this.still+dt
     if(change || this.still<.37 || this.manual || (this.mode==='playing' && (this.world.thrown.active || Math.abs(p.z-station(p.z))<15))) {
@@ -368,7 +407,11 @@ export class Game {
     return JSON.stringify({
       mode:this.mode, coordinates:'metres. +x toward railing, -x toward rooms, -z along initial corridor, y up. yaw in radians from -z toward +x.',
       player:{x:pretty(p.x),z:pretty(p.z),y:pretty(p.y),yaw:pretty(p.yaw),pitch:pretty(p.pitch),speed:pretty(p.velocity),
-        floor:p.floor.label,aisle:aisleAt(p.z),zone:p.zone,stairs:p.flight,locked:this.input.locked},
+        floor:p.floor.label,side:p.floor.side,aisle:aisleAt(p.z),zone:p.zone,stairs:p.flight,locked:this.input.locked},
+      canJump:p.dive.canJump,
+      dive:{phase:p.dive.phase,metres:pretty(p.dive.metres),floors:p.dive.floors,speed:pretty(p.dive.speed),
+        edge:p.dive.flying?pretty(p.dive.edge):null,canGrab:p.dive.canGrab,catchChance:CATCH_CHANCE,
+        roll:pretty(p.dive.roll),eye:pretty(p.eye),fade:pretty(p.dive.fade),blood:pretty(p.dive.blood),pool:pretty(p.dive.pool)},
       environment:{day:s.day,time:timeLabel(s.minutes),minutes:pretty(s.minutes),light:s.light,stationZ:station(p.z),railX:3.583,spinesX:0,station:'z ±8 m. Stairs at x=-5.25, z=-6.86 up and -4.95 down, turn at x=-9.5. Clock and submission on z=-7.86 wall.'},
       hit:hit?{kind:hit.kind,action:s.action(hit),distance:pretty(hit.distance),address:hit.kind==='book'?address(hit.address):undefined}:null,
       reader:this.reader.address?{address:address(this.reader.address),loaded:!!this.reader.bytes,page:this.reader.page,

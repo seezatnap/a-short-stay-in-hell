@@ -6,6 +6,7 @@ export class Sound {
   private master?:GainNode
   private buzz?:GainNode
   private air?:GainNode
+  private wind?:BiquadFilterNode
   private noise?:AudioBuffer
   private stepDistance=0
   private lastBuzz=0
@@ -39,7 +40,7 @@ export class Sound {
     const source=ctx.createBufferSource()
     source.buffer=buffer
     source.loop=true
-    const filter=ctx.createBiquadFilter()
+    const filter=this.wind=ctx.createBiquadFilter()
     filter.type='lowpass'
     filter.frequency.value=306
     this.air=ctx.createGain()
@@ -94,6 +95,18 @@ export class Sound {
   }
   slide() {this.rustle(1280,.44,.085,.128);this.tone(117,49,.27,.14,.16)}
   drop() {this.rustle(1022,.56,.16,.124)}
+  impact(caught:boolean) {
+    const delay=caught?.56:0
+    this.tone(534,128,.18,.11)
+    this.rustle(3200,.22,.24,.01)
+    this.tone(142,32,.59,.47,delay)
+    this.rustle(640,.5,.51,.008,delay)
+    this.rustle(2300,.49,.15,.026,delay+.04)
+    for (const t of [.46,1.25,2.18]) {
+      this.tone(74,42,.26,.19,delay+t)
+      this.tone(68,36,.27,.11,delay+t+.145)
+    }
+  }
   click() {this.tone(755,377,.073,.045);this.rustle(1400,.084,.048,.005)}
   water() {this.rustle(2723,1.15,.112,.16);this.rustle(774,1.17,.15,.24,.07)}
   chime(ok=true) {
@@ -102,13 +115,16 @@ export class Sound {
     if(ok)this.tone(783.99,783.99,1.84,.062,.47)
   }
 
-  update(distance:number,sprint:boolean,hard:boolean,lit:boolean,x:number,paused:boolean) {
+  update(distance:number,sprint:boolean,hard:boolean,lit:boolean,x:number,paused:boolean,wind=0) {
     if(!this.ctx||this.muted)return
     const t=this.ctx.currentTime
     const buzz=paused||!lit?0:.043
-    const air=paused?0:.063+.087*clamp(x/3.6,0,1)
+    const air=paused?0:.063+.087*clamp(x/3.6,0,1)+.46*wind
     if(this.lastBuzz!==buzz)this.buzz!.gain.setTargetAtTime(this.lastBuzz=buzz,t,.095)
-    if(Math.abs(this.lastAir-air)>.0001)this.air!.gain.setTargetAtTime(this.lastAir=air,t,.15)
+    if(Math.abs(this.lastAir-air)>.0001){
+      this.air!.gain.setTargetAtTime(this.lastAir=air,t,.15)
+      this.wind!.frequency.setTargetAtTime(306+wind*1220,t,.13)
+    }
     this.stepDistance+=distance
     if(this.stepDistance>(sprint?2.22:.862)) {
       this.stepDistance=0

@@ -1,10 +1,11 @@
 import * as T from 'three'
 import { type Player } from '../game/player.ts'
-import { BATH_DOOR, BED_DOOR, CEILING, DIVIDER, DOOR_WIDTH, FOYER, LEVEL, STAIR_START, STAIR_WIDTH, station } from '../game/layout.ts'
+import { BATH_DOOR, BED_DOOR, CEILING, DIVIDER, DOOR_WIDTH, FOYER, HALF_STATION, LEVEL, PITCH,
+  STAIR_BACK, STAIR_END, STAIR_START, STAIR_WIDTH, STEP_COUNT, station } from '../game/layout.ts'
 import { type Palette } from './materials.ts'
 import { MeshWriter } from './mesh.ts'
 import { panel, signs, suspended } from './signs.ts'
-import { fluorescent } from './architecture.ts'
+import { fluorescent, GalleryLevels } from './architecture.ts'
 import { Rooms } from './rooms.ts'
 import { Water } from './water.ts'
 import { MealTray } from './props.ts'
@@ -19,7 +20,7 @@ const paint = 0x83948a
 const edge = 0x575f56
 const sill = 0x424039
 
-function lobby() {
+function lobby(distant=false) {
   const b = new MeshWriter('linoleum')
   b.face(cx,.0002,0,span+.004,16,'+y',0xffffff,[0,0,span/2,8])
   b.use('ceiling').face(cx,CEILING,0,span+.001,16,'-y',0xfffaf4,[0,0,span/.8,20])
@@ -69,6 +70,7 @@ function lobby() {
     panel(b,sign<0?'up':'down',front+.081,2.944,z,1.29,.425,'+x',true)
   }
   b.use('metal').box(front-.165,.008,DIVIDER,.16,.017,3.8,0xb8b096)
+  if(distant)return b
   // The directory face is the front of the housing, not a decal over a
   // second surface. Give the frame a real recess on all four sides.
   b.use('plain').box(-2.38,1.6,7.808,1.98,1.98,.11,0x45382c,0,['-z'])
@@ -87,6 +89,78 @@ function lobby() {
   b.use('shadow').face(-4.537,.006,5.96,1.478,3.92,'+y')
   for (const z of [-5.76,-1.87,2.05,6.04]) fluorescent(b,-2.53,CEILING,z,1.38)
   return b
+}
+
+/** The station pitch doesn't follow the camera's moving rail sector. Leave
+ * a real opening in the stacks and reuse the walkable hall and its signs.
+ * Only the small fixtures and the interiors use simpler geometry here. */
+export function galleryWalls(m:Palette) {
+  const b=lobby(true)
+  const length=PITCH-2*HALF_STATION
+  for(const dir of [-1,1]) {
+    b.use('farStacks').face(0,CEILING/2,dir*PITCH/2,length,CEILING,'+x',0xfff7ed,[0,0,length/6.4,1])
+    // Casings along the stack ends frame the entrances from a grazing angle.
+    b.use('wood').box(-.095,1.03,dir*(HALF_STATION+.052),.25,2.06,.105,0xd0b191,1)
+  }
+  // Door reveals, a short view into each room, and the bench and fountains.
+  for(const z of [BED_DOOR,BATH_DOOR]) {
+    b.use('plain').face(front-1,1.25,z,3.55,2.62,'+x',0x68695c)
+    b.face(front-.55,0,z,1.1,3.55,'+y',0x898678)
+    b.face(front-1+.01,.59,z,3.55,1.18,'+x',0x46594f)
+  }
+  b.use('wood').box(-4.54,.48,5.96,.63,.094,2.58,0xcbb798)
+  b.box(-4.833,.8,5.96,.108,.45,2.57,0xd1b697)
+  for(const z of [4.91,7])b.use('metal').box(-4.53,.244,z,.422,.46,.082,0x656459)
+  for(const dir of [-1,1]) {
+    const z=1.02+dir*.348,h=dir>0?.88:1.026
+    b.use('metal').box(front+.193,h-.24,z,.413,.49,.58,0x999e97)
+    b.box(front+.22,h,z,.48,.105,.62,0xc8c9be)
+  }
+  panel(b,'water',front+.045,1.632,1.015,1.092,.258,'+x')
+  // The real stair cutout sits on the negative-z end of each local lobby.
+  const tread=(STAIR_START-STAIR_END)/STEP_COUNT,rise=LEVEL/(2*STEP_COUNT)
+  const stairWidth=STAIR_WIDTH*2
+  b.use('plaster').face(STAIR_BACK,CEILING/2,DIVIDER,stairWidth,CEILING,'+x',0xaaa89a)
+  for(const dir of [-1,1]) {
+    const z=DIVIDER+dir*STAIR_WIDTH/2
+    const sign=dir<0?'+z':'-z'
+    b.use('plain').face((STAIR_BACK+STAIR_START)/2,1.61,DIVIDER+dir*STAIR_WIDTH,
+      STAIR_START-STAIR_BACK,3.3,sign,0x959484)
+    for(let i=0;i<STEP_COUNT;i++) {
+      const x=STAIR_START-i*tread,y=-dir*(i+1)*rise
+      b.use('plain').face(x,y+dir*rise/2,z,STAIR_WIDTH,rise,'+x',i%2?0xa9a598:0xa4a196)
+      b.face(x-tread/2,y,z,tread,STAIR_WIDTH,'+y',0x56534f)
+    }
+    for(const hand of [-1,1]) {
+      const rz=z+hand*(STAIR_WIDTH/2-.086)
+      b.use('rail').tube([STAIR_START,1,rz],[STAIR_END,1-dir*LEVEL/2,rz],.043,0xa64d3a,6,false)
+      b.tube([STAIR_START,.09,rz],[STAIR_START,1,rz],.04,0xa64d3a,6,false)
+    }
+  }
+  b.use('plain').face(-7.8,2.8,DIVIDER,stairWidth,2.2,'+x',0x9d998e)
+  b.face(-7.8,.77,DIVIDER+STAIR_WIDTH/2,STAIR_WIDTH,2.1,'+x',0x514e43)
+  // Match the side-wall fixtures without duplicating their detailed meshes.
+  b.use('metal').box(-3.47,1.18,-7.576,1.68,2.36,.581,0x616f67)
+  b.use('plain').face(-3.68,1.19,-7.28,1,.96,'+z',0x222b23)
+  panel(b,'food',-3.47,2.073,-7.26,1.52,.338,'+z',true)
+  b.use('plain').box(-1.795,.781,-7.666,1.02,1.562,.476,0x7a4535)
+  b.face(-1.795,1.035,-7.413,.758,.151,'+z',0x0b0a08)
+  b.use('metal').tube([-1.795,2.27,-7.85],[-1.795,2.27,-7.72],.407,0xd0cbb7,16)
+  panel(b,'rules',-.65,1.43,-7.74,.87,1.21,'+z')
+  b.use('directory').face(-2.38,1.6,7.74,1.906,1.906,'-z')
+  for(const z of [-5.76,-1.87,2.05,6.04]) {
+    b.use('light').box(-2.53,3.24,z,.35,.095,1.39,0xfff3c8)
+    b.use('glow').face(-2.33,3.09,z,2.4,1.5,'+x')
+  }
+  for(const z of [17.53,-17.53,-3.25]) {
+    const x=z===-3.25?1.411:.972,y=z===-3.25?2.61:2.56
+    for(const dir of [-1,1]) {
+      b.use('plain').face(x+dir*.65,2.98,z,.038,.87,dir>0?'+z':'-z',0x4c554e)
+      const sign=z===-3.25?(dir>0?'left':'right'):dir*z>0?'ahead':'aisles'
+      panel(b,sign,x,y,z+dir*.04,1.84,.46,dir>0?'+z':'-z')
+    }
+  }
+  return new GalleryLevels(b.build(m.list))
 }
 
 export function waterFountains(b:MeshWriter) {
@@ -301,7 +375,7 @@ export class Station extends T.Group {
     this.below.visible=p.flight===-1 || (p.x<-2 && d<9)
     if (d<33) {
       this.clock.set(minutes)
-      this.plate.update(p.floor.label)
+      this.plate.update(p.floor.label+' · '+p.floor.side)
       this.stairs.update(p.floor,p.flight)
     }
   }
