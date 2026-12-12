@@ -36,6 +36,13 @@ header {position:absolute;inset:clamp(22px,3.85vh,50px) var(--pad) auto;justify-
 .identity {gap:15px}
 .identity h1 {font:480 clamp(24px,2.05vw,34px)/1.1 var(--serif);letter-spacing:-.025em}
 .identity i {font-weight:440;letter-spacing:-.045em}
+.book-link {display:inline-flex;align-items:center;gap:5px;min-height:36px;font:520 13px/1.2 Inter,sans-serif;color:var(--ivory);text-decoration:none;white-space:nowrap;pointer-events:auto}
+.book-link svg {color:var(--gold)}
+.book-link:hover,.book-link:focus-visible {color:var(--gold);text-decoration:underline;text-underline-offset:4px}
+.book-link:focus-visible {outline:2px solid var(--gold);outline-offset:3px}
+header .book-link::before {content:"";height:19px;width:1px;background:#fff7df61;margin:0 12px 0 4px}
+.pause-heading {display:flex;align-items:baseline;gap:20px}
+.pause-heading .book-link {color:var(--gold)}
 .brand-mark {align-self:center;margin-top:-3px;color:#fff3d5;filter:drop-shadow(0 1px 4px #21150787)}
 .caps,.location {font:400 11px/1.4 var(--mono);letter-spacing:.145em;text-transform:uppercase}
 .location {gap:12px;margin-top:6px;color:#f9f3e7}
@@ -112,6 +119,13 @@ kbd {display:inline-flex;align-items:center;justify-content:center;min-width:25p
   .time-divider,#day{display:none}
   #inventory {max-width:calc(100% - 36px)}
   #toast{bottom:120px}
+}
+@media(max-width:620px) {
+  header .book-link {position:absolute;left:40px;top:100%;font-size:12px;min-height:34px}
+  header .book-link::before {display:none}
+}
+@media(max-width:500px), (max-width:620px) and (max-height:540px) {
+  header .book-link {left:0}
 }
 @media(max-width:500px) {
   .brand-mark{display:none}

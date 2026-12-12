@@ -6,7 +6,7 @@ import { requests, type Session, timeLabel } from '../game/session.ts'
 import { aisleAt } from '../game/layout.ts'
 import { rules } from '../world/signs.ts'
 import type { Settings } from '../game/options.ts'
-import { wasd } from './hud.ts'
+import { bookLink, wasd } from './hud.ts'
 import { download, volumeName } from './reader.ts'
 import { el, icon, iconButton, key, type Icon } from './icons.ts'
 import './panels.css'
@@ -137,7 +137,7 @@ export class Panels {
     switch(view) {
       case 'pause':return `
         ${caps('Day '+two(s.day)+' &nbsp; / &nbsp; '+timeLabel(s.minutes))}
-        ${header('Paused')}
+        <div class="pause-heading">${header('Paused')}${bookLink}</div>
         <div class="menu-rows">
           ${row('catalogue','Catalogue','search','Locate a volume and follow directions')}
           ${s.held?row('held','Read carried book','volume',addressLabel(s.held)):''}

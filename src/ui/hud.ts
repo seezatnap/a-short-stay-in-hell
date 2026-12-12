@@ -7,6 +7,7 @@ import { el, fill, icon, iconButton, key } from './icons.ts'
 
 const mark = `<div class="brand-mark">${icon('mark',41)}</div>`
 export const title = 'A Short Stay <i>in</i> Hell'
+export const bookLink = `<a class="book-link" href="https://www.amazon.com/dp/B007LQ81HK" target="_blank" rel="noopener noreferrer" title="View the book on Amazon in a new tab">The Book${icon('external',15)}</a>`
 export const wasd = `<span class="keys">${['W','A','S','D'].map(key).join('')}</span>`
 const control = (action:string,keys:string,label:string) => `<button type="button" tabindex="-1" data-action="${action}" class="hint">${keys}<span>${label}</span></button>`
 
@@ -25,6 +26,7 @@ export class Hud {
           <div><h1>${title}</h1>
             <div class="location caps"><span id="location-floor"></span><em></em><span id="location-zone"></span></div>
           </div>
+          ${bookLink}
         </div>
         <div class="time-strip">
           <button class="time-display" data-action="time" title="Wait or rest (T)">

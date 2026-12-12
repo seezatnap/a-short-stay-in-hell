@@ -12,6 +12,7 @@ const paths = {
   close:'<path d="M5 5l14 14M19 5 5 19"/>',
   left:'<path d="M20 12H4m7 7-7-7 7-7"/>',
   right:'<path d="M4 12h16m-7 7 7-7-7-7"/>',
+  external:'<path d="M5 19 19 5M6 5h13v13"/>',
   up:'<path d="M12 21V3m-7 7 7-7 7 7"/>',
   prev:'<path d="m15 5-7 7 7 7"/>',
   next:'<path d="m9 5 7 7-7 7"/>',

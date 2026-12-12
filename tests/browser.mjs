@@ -72,8 +72,21 @@ async function setup(context) {
   })
 }
 
+async function bookLink() {
+  const link=page.locator('header').getByRole('link',{name:'The Book',exact:true})
+  assert.equal(await link.getAttribute('href'),'https://www.amazon.com/dp/B007LQ81HK')
+  assert.equal(await link.getAttribute('target'),'_blank')
+  assert.match(await link.getAttribute('rel'),/noopener/)
+  assert(await link.evaluate(a=>{
+    const r=a.getBoundingClientRect()
+    const hit=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)
+    return a.contains(hit) && r.left>=0 && r.right<=innerWidth
+  }))
+}
+
 async function catalogue() {
   await visit()
+  await bookLink()
   await snap('entry')
   const start=(await state()).player
   await key('c')
@@ -365,6 +378,7 @@ async function station() {
 async function mobile() {
   await page.setViewportSize({width:390,height:780})
   await visit()
+  await bookLink()
   await snap('narrow')
   const {yaw}= (await state()).player
   await page.mouse.move(85,390)
@@ -394,6 +408,7 @@ async function touch() {
   await setup(ctx)
   await visit()
   assert(await page.locator('#stick').isVisible())
+  await bookLink()
   await snap('touch')
   await page.locator('.touch-catalogue').tap()
   assert.equal((await state()).mode,'catalogue')
