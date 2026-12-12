@@ -39,3 +39,11 @@ npm run test:browser -- --webkit --no-bench
 ```
 
 The browser tests exercise the production bundle, including book generation and downloads, catalogue guidance, rapid stair travel, the daily cycle and touch controls. They save screenshots under `output/browser/`. Set `GAME_URL` to test a deployed build instead of starting the local preview.
+
+## Hosting
+
+The Docker build runs the unit tests, compiles the site, and serves only the static output with an unprivileged nginx process on port 3000. The health check is `/api/health`. Versioned assets are cached for a year and the HTML is revalidated on each visit.
+
+Pushes to `main` build and publish the image. With the repository variable `DEPLOY_ENABLED=true`, GitHub Actions requests that exact commit over SSH. The Droplet runs an installed copy of [the restricted release script](deploy/release.sh) as a forced command. Updates to that script require a separate installation on the host. A failed container health check restores the previous image when available.
+
+The public hostname loads the shared Google Analytics tag with ad features and analytics storage disabled. You can turn it off entirely in Settings. The game processes book files, catalogue searches and locations locally.

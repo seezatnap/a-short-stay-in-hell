@@ -10,6 +10,7 @@ import { wasd } from './hud.ts'
 import { download, volumeName } from './reader.ts'
 import { el, icon, iconButton, key, type Icon } from './icons.ts'
 import './panels.css'
+import { liveSite } from '../analytics.ts'
 
 export type Panel = 'pause'|'help'|'settings'|'catalogue'|'rules'|'time'|'bed'|'kiosk'|'result'|'searching'
 const btn=(name:string,text:string,symbol?:Icon,kind='btn')=>
@@ -159,6 +160,8 @@ export class Panels {
         ${choice('rate','Clock speed',o.rate,[[1,'1 min / sec'],[.1,'1 min / 10 sec'],[10,'10 min / sec']])}
         <label class="setting-row" for="bob">Head motion<input id="bob" type="checkbox" data-option="bob" ${o.bob?'checked':''}></label>
         <label class="setting-row" for="sound-enabled">Sound<input id="sound-enabled" type="checkbox" data-option="muted" ${!o.muted?'checked':''}></label>
+        ${liveSite?`<label class="setting-row" for="analytics">Google Analytics<input id="analytics" type="checkbox" data-option="analytics" ${o.analytics?'checked':''}></label>
+        <p class="small-note">Measure site visits without analytics cookies. Book contents and catalogue searches stay in your browser.</p>`:''}
         <div class="actions">${btn('close','Resume','play')}${btn('pause','Menu','back','btn secondary')}</div>`
       case 'catalogue':return `${header('Catalogue')}${catalogue(s)}`
       case 'result':return resultPanel(s,this.result!)

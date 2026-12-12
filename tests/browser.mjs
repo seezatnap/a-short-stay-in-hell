@@ -55,6 +55,12 @@ const download=async name=>{
   return readFile(await event.path())
 }
 async function setup(context) {
+  // Repeated visits during an integration run should not count as real traffic.
+  await context.addInitScript(()=>{
+    if (!localStorage.getItem('library-options')) {
+      localStorage.setItem('library-options', JSON.stringify({analytics:false}))
+    }
+  })
   page=await context.newPage()
   page.setDefaultTimeout(12000)
   page.on('console',message=>{

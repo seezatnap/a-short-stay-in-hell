@@ -10,6 +10,7 @@ import { Reader } from '../ui/reader.ts'
 import { Panels, type Panel } from '../ui/panels.ts'
 import { el } from '../ui/icons.ts'
 import { aisleAt, station } from './layout.ts'
+import { setAnalytics } from '../analytics.ts'
 
 function address(a:Address|null) {
   if(!a)return null
@@ -71,6 +72,7 @@ export class Game {
     })
     this.render(0)
     requestAnimationFrame(t=>this.frame(t))
+    setAnalytics(this.options.analytics)
   }
 
   private apply() {
@@ -93,6 +95,10 @@ export class Game {
     const k=node.dataset.option as keyof Settings
     if (!k)return
     if(k==='bob')this.options.bob=node.checked
+    else if(k==='analytics') {
+      this.options.analytics=node.checked
+      setAnalytics(node.checked)
+    }
     else if(k==='muted')this.options.muted=!node.checked
     else if(k==='quality')this.options.quality=node.value
     else this.options[k]=Number(node.value)
