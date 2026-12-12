@@ -4,6 +4,8 @@ export const LINES = 40
 export const COLUMNS = 80
 export const PAGE_BYTES = LINES * COLUMNS
 export const N = PAGES * PAGE_BYTES
+// Original HELL/1 wire split for join/split. The physical aisle and
+// gallery now share this prefix. See address.ts for both directions.
 export const FLOOR_BYTES = N - 3
 export const BASE = 95
 export const HEADER = new Uint8Array([0x48, 0x45, 0x4c, 0x4c, 0x2f, 0x31, 0])

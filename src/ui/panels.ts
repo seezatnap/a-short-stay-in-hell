@@ -1,9 +1,8 @@
 import { TextSearch, type CatalogueResult } from '../game/search.ts'
-import { distanceTo, exponentLabel, metric } from '../game/distance.ts'
-import { Floor, FLOOR_TAIL, addressFrom, addressLabel, locationCode, parseIndex, position, two, same, type Address, type Library } from '../books/address.ts'
+import { distanceTo, exponentLabel, metric, EXTENT } from '../game/distance.ts'
+import { Floor, Aisle, CODE_TAIL, addressFrom, addressLabel, locationCode, parseIndex, position, two, same, type Address, type Library } from '../books/address.ts'
 import { decodePosition, encodePosition, BASE, N, COLUMNS, PAGE_BYTES, paddedBook } from '../books/format.ts'
 import { requests, type Session, timeLabel } from '../game/session.ts'
-import { aisleAt } from '../game/layout.ts'
 import { rules } from '../world/signs.ts'
 import type { Settings } from '../game/options.ts'
 import { bookLink, wasd } from './hud.ts'
@@ -38,24 +37,43 @@ function choice(id:string,label:string,value:string|number,options:[string|numbe
 }
 
 function addressGrid(a:Address) {
-  return `<div class="address-grid">${[['Floor',a.floor.label],['Side',a.floor.side],['Aisle',locationCode(a.aisle)],['Shelf',locationCode(a.shelf)],['Slot',locationCode(a.slot)]].map(([k,v])=>`<div>${caps(k)}<strong class="${v.length>5?'long':''}">${v}</strong></div>`).join('')}</div>`
+  return `<div class="address-grid">${[['Floor',a.floor.label],['Side',a.floor.side],['Aisle',a.aisle.label],['Shelf',locationCode(a.shelf)],['Slot',locationCode(a.slot)]].map(([k,v])=>`<div>${caps(k)}<strong class="${v.length>4 && v!=='PRIME'?'long':''}">${v}</strong></div>`).join('')}</div>`
+}
+
+function extent(exponent:number) {
+  const power=Math.floor(exponent)
+  return `${(10**(exponent-power)).toFixed(3)} × 10<sup>${power.toLocaleString('en-US')}</sup>`
 }
 
 function distanceRow(s:Session,a:Address) {
   const d=distanceTo(s.player,a)
   const where=d.sign===0?'Same floor':d.sign>0?'Above you':'Below you'
   const metres=d.metres<1e6?' · '+metric(d.metres):''
+  const ly=(n:number)=>Number.isFinite(n)?`10<sup>${exponentLabel(n)}</sup> ly`:'0 ly'
+  const axes=d.metres>=1e6?`<div class="axis-distance">
+    <div>${caps(d.along<0?'Lower aisles':d.along>0?'Higher aisles':'Along stacks')}<span>${ly(d.horizontalExponent)}</span></div>
+    <div>${caps('Vertical')}<span>${ly(d.verticalExponent)}</span></div>
+  </div>`:''
   return `<div class="distance-row">
       <strong>10<sup>${exponentLabel(d.exponent)}</sup> <span>light-years</span></strong>
-      <small>${where}${metres}</small>
+      <small>${where}${metres}</small>${axes}
     </div>`
+}
+
+function lookupDefaults(s:Session) {
+  const p=s.player
+  const current=p.pick()
+  const previous=s.lastBook
+  const a=current?.kind==='book'?current.address:
+    previous?.floor.equals(p.floor)&&previous.aisle.equals(p.aisle)?previous:null
+  const aisle=a?.aisle??(p.zone==='Aisle'?p.aisle:p.anchor)
+  return {a,aisle}
 }
 
 function catalogue(s:Session) {
   const p=s.player
-  const current=p.pick()
-  const a=current?.kind==='book'?current.address:s.lastBook
   const floor=p.floor.long?'':p.floor.label
+  const {a,aisle}=lookupDefaults(s)
   return `
     ${s.guide?`<div class="active-route"><button id="show-route">${icon('guide',18)}<span>View route<small>${addressLabel(s.guide.address)}</small></span></button>
       ${btn('stop-guide','Hide guide','close','text-btn')}</div>`:''}
@@ -78,9 +96,10 @@ function catalogue(s:Session) {
       <div class="fields">
         <label>Floor<input aria-label="Floor" aria-describedby="floor-hint" name="floor" type="text" autocapitalize="characters" spellcheck="false" autocomplete="off" maxlength="22" value="${floor}" placeholder="${p.floor.label}" ${floor?'required':''}></label>
         <label>Side<select name="side">${['A','B'].map(side=>`<option ${side===p.floor.side?'selected':''}>${side}</option>`).join('')}</select></label>
-        ${(['aisle','shelf','slot'] as const).map((name,i)=>`<label>${name}<input name="${name}" type="text" aria-describedby="floor-hint" autocapitalize="characters" spellcheck="false" autocomplete="off" required value="${locationCode(a?.[name]??(i===0?aisleAt(p.z):0))}"></label>`).join('')}
+        <label>Aisle<input name="aisle" type="text" aria-describedby="floor-hint" autocapitalize="characters" spellcheck="false" autocomplete="off" placeholder="${aisle.label}" ${aisle.long?'':'required'} value="${aisle.long?'':aisle.label}"></label>
+        ${(['shelf','slot'] as const).map(name=>`<label>${name}<input name="${name}" type="text" aria-describedby="floor-hint" autocapitalize="characters" spellcheck="false" autocomplete="off" required value="${locationCode(a?.[name]??0)}"></label>`).join('')}
       </div>
-      <p id="floor-hint" class="small-note">Locations use base 36 (0–9, A–Z). Aisle, shelf and slot run from 00 to ${locationCode(BASE-1)}. Count from floor 00 or use an offset from the middle, such as PRIME+A or PRIME-1.</p>
+      <p id="floor-hint" class="small-note">Base 36 (0–9, A–Z). Start at PRIME, aisle 00. Enter PRIME+1 for one floor up or -01 for the previous aisle. Shelf and slot run from 00 to ${locationCode(BASE-1)}.</p>
       <div class="actions"><button class="btn secondary" type="submit">${icon('pin',17)} Find book</button></div>
     </form>`
 }
@@ -105,7 +124,7 @@ function resultPanel(s:Session,r:CatalogueResult) {
     ${distanceRow(s,a)}
     ${a.floor.side!==s.player.floor.side?`<p class="small-note">Across the chasm. Jump at the rail and steer to the far balcony. A grab has a ${catchPercent} chance of success. You’ll need the stairs to regain lost height.</p>`:''}
     ${note?`<p class="small-note">${note}</p>`:''}
-    ${a.floor.long?`<p class="small-note">Showing the last ${FLOOR_TAIL} base-36 digits of the floor. Save the location for the full address.</p>`:''}
+    ${a.floor.long||a.aisle.long?`<p class="small-note">An ellipsis marks the last ${CODE_TAIL} base-36 digits. Save the location for the full address.</p>`:''}
     <div class="actions">${following?btn('stop-guide','Hide guide','close'):btn('guide-result','Guide me','guide')}${btn('save-result','Save location','download','btn secondary')}</div>
     ${btn('catalogue','Back to catalogue','left','text-btn')}`
 }
@@ -153,6 +172,11 @@ export class Panels {
       case 'help':return `
         ${caps('Field guide')}${header('Controls')}
         <div class="control-grid">${controls.map(([binding,caption])=>`<div><span class="keys">${binding}</span>${caption}</div>`).join('')}</div>
+        <div class="axis-distance extent">
+          <div>${caps('Along the stacks')}<span>${extent(EXTENT.width)} ly</span></div>
+          <div>${caps('Bottom to top')}<span>${extent(EXTENT.height)} ly</span></div>
+        </div>
+        <p class="help-text">Floor PRIME and aisle 00 mark the center. Aisle numbers increase in the same direction on both sides of the chasm. Each station is five aisles from the next.</p>
         <p class="help-text">Face the chasm at the railing and press Space to jump. Steer with WASD or the stick. Get close to either side and press E or tap Grab rail. Each grab has a ${catchPercent} chance of landing. If you miss, you wake at 6 AM still falling and can try again.</p>
         <p class="help-text">Aim at a book and press E to read it. Press T to take a highlighted or open book. When no book is selected, T opens the clock.</p>
         <p class="help-text">Click the scene to capture the mouse, or drag to look. Use ← and → to turn pages, G to jump, Z to zoom, and Home or End to reach either end.</p>
@@ -237,7 +261,9 @@ export class Panels {
         const floor=f===''&&here.long ? (here.side===side?here:here.opposite()) : Floor.parse(f,side)
         if(!floor)throw new Error('Only side B exists on the highest floor.')
         const get=(name:string)=>parseIndex(String(fields.get(name)))
-        this.result={kind:'location',address:{floor,aisle:get('aisle'),shelf:get('shelf'),slot:get('slot')}}
+        const code=String(fields.get('aisle'))
+        const aisle=code===''?lookupDefaults(this.s).aisle:Aisle.parse(code)
+        this.result={kind:'location',address:{floor,aisle,shelf:get('shelf'),slot:get('slot')}}
         this.open('result')
       }catch(error) {message.textContent=(error as Error).message}
     }

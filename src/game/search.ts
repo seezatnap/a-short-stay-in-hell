@@ -21,7 +21,9 @@ class Scanner {
       this.abort=()=>reject(new Error('Search closed.'))
       this.worker.onerror=()=>reject(new Error('Unable to search these shelves. Please retry.'))
       this.worker.onmessage=({data})=>data.error?reject(new Error(data.error)):resolve(data.offset)
-      this.worker.postMessage({padding:a.floor.padding,digits:a.floor.digits,aisle:a.aisle,shelf:a.shelf,slot:a.slot})
+      const {floor,aisle,shelf,slot}=a
+      this.worker.postMessage({floor:{padding:floor.padding,digits:floor.digits},
+        aisle:{padding:aisle.padding,digits:aisle.digits},shelf,slot})
     })
   }
   close() {
@@ -57,7 +59,7 @@ export class TextSearch {
   constructor(p:Eye,query:string,books:Library,notify:()=>void) {
     validateQuery(query)
     this.query=query
-    this.origin={x:p.x,z:p.z,floor:p.floor,eye:p.eye}
+    this.origin={x:p.x,z:p.z,floor:p.floor,eye:p.eye,anchor:p.anchor}
     this.books=books
     this.candidates=nearestBooks(this.origin)
     this.notify=notify

@@ -1,54 +1,50 @@
-import type { Address, Floor } from '../books/address.ts'
-import { BASE } from '../books/format.ts'
-import { LEVEL, SPAN, spineLocation } from './layout.ts'
+import { CENTRE, type Address, type Aisle, type Floor } from '../books/address.ts'
+import { difference, HORIZONTAL, logSize, VERTICAL } from '../books/coordinates.ts'
+import { AISLE_PITCH, LEVEL, SPAN, along, spineLocation } from './layout.ts'
 
 export const LIGHT_YEAR = 9_460_730_472_580_800 // metres in a Julian light-year
-export type Eye = { x:number, z:number, eye:number, floor:Floor }
+export const EXTENT = {
+  width: logSize(HORIZONTAL) + Math.log10(AISLE_PITCH / LIGHT_YEAR),
+  height: logSize(VERTICAL) + Math.log10(LEVEL / 2 / LIGHT_YEAR)
+}
+export type Eye = { x:number, z:number, eye:number, floor:Floor, anchor?:Aisle }
 export type Destination = {
   address: Address
   match?: { offset:number, length:number }
 }
 
-/** Subtract in base 95 before approximating. Even two million-digit floors
- * can be adjacent. Work from the low end to carry each borrow correctly. */
 export function floorDifference(a:Floor,b:Floor) {
-  // Compare the same parity before subtracting. Two HELL/1 floors share
-  // each height and opposite bookcases have the same vertical coordinate.
-  if(a.side!==b.side) {
-    if(a.side==='A')a=a.opposite()!
-    else b=b.opposite()!
+  // Compare the same parity so matching balconies have zero separation.
+  if (a.side !== b.side) {
+    if (a.side === 'A') a = a.opposite()!
+    else b = b.opposite()!
   }
-  const sign=a.compare(b)
-  if(!sign)return {sign:0,levels:0,log10:-Infinity}
-  const high=sign>0?a:b
-  const low=sign>0?b:a
-  const width=high.widthWith(low)
-  let borrow=0, fraction=0, leading=0, place=0
-  for(let i=0;i<width;i++) {
-    let digit=high.digit(i)-low.digit(i)-borrow
-    borrow=Number(digit<0)
-    digit+=borrow*BASE
-    fraction=digit+fraction/BASE
-    if(digit) {
-      leading=fraction
-      place=i
-    }
-  }
-  const log10=Math.log10(leading/2)+place*Math.log10(BASE)
-  return {sign, levels:sign*leading/2*BASE**place, log10}
+  const {sign,units,log10}=difference(a,b)
+  return {sign, levels:units/2, log10:log10-Math.log10(2)}
 }
 
-/** Straight-line distance from the current eye to the spine centre, taking
- * the nearer direction around the circuit. The logarithm never overflows. */
+function hypotLog(a:number,b:number) {
+  const max=Math.max(a,b)
+  return max+Math.log10(Math.hypot(10**(a-max),10**(b-max)))
+}
+
+/** The three distances are to the spine centre. Use exact local offsets
+ * at human scale and combine both exponents when either axis overflows. */
 export function distanceTo(p:Eye,a:Address) {
+  const anchor=p.anchor??CENTRE
   const delta=floorDifference(a.floor,p.floor)
+  const horizontal=difference(a.aisle,anchor)
   const opposite=p.floor.side!==a.floor.side
-  const localZ=opposite?-p.z:p.z
-  const {y,z}=spineLocation(a,localZ)
-  const metres=Math.hypot(opposite?SPAN-p.x:p.x,z-localZ,LEVEL*delta.levels+y-p.eye)
-  const exponent=Number.isFinite(metres) ? Math.log10(metres/LIGHT_YEAR)
-    : delta.log10+Math.log10(LEVEL/LIGHT_YEAR)
-  return {metres,exponent,sign:delta.sign}
+  const {y,z}=spineLocation(a,anchor,horizontal.units)
+  const dz=along(a.floor.side,z)-along(p.floor.side,p.z)
+  const dy=LEVEL*delta.levels+y-p.eye
+  const metres=Math.hypot(opposite?SPAN-p.x:p.x,dz,dy)
+  const verticalExponent=Number.isFinite(dy)?Math.log10(Math.abs(dy)/LIGHT_YEAR)
+    :delta.log10+Math.log10(LEVEL/LIGHT_YEAR)
+  const horizontalExponent=Number.isFinite(dz)?Math.log10(Math.abs(dz)/LIGHT_YEAR)
+    :horizontal.log10+Math.log10(AISLE_PITCH/LIGHT_YEAR)
+  const exponent=Number.isFinite(metres)?Math.log10(metres/LIGHT_YEAR):hypotLog(horizontalExponent,verticalExponent)
+  return {metres,exponent,sign:delta.sign,along:Math.sign(dz),horizontalExponent,verticalExponent}
 }
 
 export function metric(metres:number) {

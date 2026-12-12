@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { same, two, locationCode } from '../books/address.ts'
-import { aisleAt, mod, PITCH, station } from '../game/layout.ts'
+import { atStation } from '../game/layout.ts'
 import { type Session, timeLabel } from '../game/session.ts'
 import { type Hit } from '../game/player.ts'
 import { el, fill, icon, iconButton, key } from './icons.ts'
@@ -104,10 +104,10 @@ export class Hud {
     fill(el('time'),timeLabel(s.minutes))
     fill(el('day'),'Day '+two(s.day))
     fill(el('location-floor'),'Floor '+p.floor.label+(p.dive.flying?'':' · '+p.floor.side))
-    const zone=p.zone
-    const loc=zone==='Aisle'?'Aisle '+locationCode(aisleAt(p.z)):zone==='Station'?'Station '+locationCode(mod(station(p.z)/PITCH,19)):zone
+    const zone=p.dive.flying?(atStation(p.z)?'Station':'Aisle'):p.zone
+    const loc=zone==='Aisle'?'Aisle '+p.aisle.label:zone==='Station'?'Station '+p.stationLabel:zone
     fill(el('location-zone'),loc)
-    const coords=hit?.kind==='book'?`Aisle ${locationCode(hit.address.aisle)} · Shelf ${locationCode(hit.address.shelf)} · Slot ${locationCode(hit.address.slot)}`:''
+    const coords=hit?.kind==='book'?`Aisle ${hit.address.aisle.label} · Shelf ${locationCode(hit.address.shelf)} · Slot ${locationCode(hit.address.slot)}`:''
     const verb=s.action(hit)
     const take=hit?.kind==='book'?(s.held?'Swap':'Take'):''
     const signature=verb+coords+take
@@ -120,12 +120,12 @@ export class Hud {
       el('prompt').hidden=!hit
     }
     const inventory=el('inventory')
-    const code=s.held?[s.held.floor.label,s.held.floor.side,s.held.aisle,s.held.shelf,s.held.slot,s.canToss].join('/'):''
+    const code=s.held?[s.held.floor.label,s.held.floor.side,s.held.aisle.label,s.held.shelf,s.held.slot,s.canToss].join('/'):''
     if(inventory.dataset.held!==code) {
       inventory.dataset.held=code
       inventory.hidden=!s.held
       if(s.held) inventory.innerHTML=`
-        <div class="inventory-label">${icon('volume',24)} <span>Carrying <strong>${s.held.floor.side} · ${locationCode(s.held.aisle)} · ${locationCode(s.held.shelf)} · ${locationCode(s.held.slot)}</strong></span></div>
+        <div class="inventory-label">${icon('volume',24)} <span>Carrying <strong>${s.held.floor.side} · ${s.held.aisle.label} · ${locationCode(s.held.shelf)} · ${locationCode(s.held.slot)}</strong></span></div>
         ${control('held',key('B'),'Read')}${control('return',key('R'),'Return')}${s.canToss?control('toss',key('Q'),'Toss'):''}`
     }
     const wp=s.waypoint()

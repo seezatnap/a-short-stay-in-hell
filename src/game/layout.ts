@@ -1,4 +1,5 @@
-import type { Address, Index, Floor } from '../books/address.ts'
+import { CENTRE, type Address, type Aisle, type Floor, type Side } from '../books/address.ts'
+import { AISLES_PER_STATION, difference } from '../books/coordinates.ts'
 
 // Metres. At z=0 the player is in the middle of station 0. x=0 is the
 // book spines, x>0 heads for the chasm and y is up.
@@ -12,7 +13,8 @@ export const BAY = 3.2
 export const RUN = 19 * BAY
 export const HALF_STATION = 8
 export const PITCH = 320
-export const LOOP = 19 * PITCH
+export { AISLES_PER_STATION }
+export const AISLE_PITCH = PITCH / AISLES_PER_STATION
 export const BOARD = .052
 export const SLOT = (BAY - 2 * BOARD) / 95
 export const ROW = .376
@@ -42,29 +44,44 @@ export const bayIndex = (z: number) => Math.floor((z - HALF_STATION) / BAY + 1e-
 export const bayStart = (i: number) => i * BAY + HALF_STATION
 export const isCase = (i: number) => mod(i, 100) < 95
 
-export function aisleAt(z: number) {
+// Only the camera and scenery are local. Aisles increase in the same
+// physical direction along both walls, despite the rotated B camera.
+export function localAisle(z: number) {
   const strip = Math.floor((z - HALF_STATION + .00001) / PITCH)
   const local = z - HALF_STATION - strip * PITCH
-  return mod(strip * 5 + Math.min(4, Math.floor((local + .00001) / RUN)), 95)
+  return strip * AISLES_PER_STATION + Math.min(AISLES_PER_STATION - 1, Math.floor((local + .00001) / RUN))
 }
 
-export function spineAt(z: number, y: number, floor: Floor): Address | null {
+export const along = (side: Side, n: number) => side === 'A' ? n : -n
+export const orientAisle = (side: Side, n: number) => side === 'A' ? n : -1 - n
+
+export function aisleAt(z: number, anchor = CENTRE, side: Side = 'A') {
+  return anchor.step(orientAisle(side, localAisle(z)))
+}
+
+export function spineAt(z: number, y: number, floor: Floor, anchor = CENTRE): Address | null {
   const bay = bayIndex(z)
   const d = z - bayStart(bay) - BOARD
   const row = Math.floor((y - BASE_Y + .008) / ROW)
   if (!isCase(bay) || d < 0 || d >= SLOT * 95 || row < 0 || row >= 5) return null
   if (y - BASE_Y - row * ROW > BOOK_HEIGHT + .022) return null
+  const aisle = aisleAt(z, anchor, floor.side)
+  if (!aisle) return null
   return {
-    floor, aisle: aisleAt(z), shelf: mod(bay, 100) % 19 * 5 + row,
+    floor, aisle, shelf: mod(bay, 100) % 19 * 5 + row,
     slot: Math.floor(d / SLOT)
   }
 }
 
-export function spineLocation(a: Index, near = 0) {
-  // Pick the nearest image on the continuous 95-aisle circuit.
-  const z = Math.floor(a.aisle / 5) * PITCH + HALF_STATION + a.aisle % 5 * RUN
-    + Math.floor(a.shelf / 5) * BAY + BOARD + (a.slot + .5) * SLOT
-  return { z: z + LOOP * Math.round((near - z) / LOOP), y: BASE_Y + a.shelf % 5 * ROW + BOOK_HEIGHT / 2 }
+export function spineZ(aisle: number, shelf: number, slot: number) {
+  if (!Number.isFinite(aisle)) return aisle
+  return Math.floor(aisle / AISLES_PER_STATION) * PITCH + HALF_STATION + mod(aisle, AISLES_PER_STATION) * RUN
+    + Math.floor(shelf / 5) * BAY + BOARD + (slot + .5) * SLOT
+}
+
+export function spineLocation(a: Address, anchor: Aisle = CENTRE, delta = difference(a.aisle,anchor).units) {
+  const z = spineZ(orientAisle(a.floor.side,delta),a.shelf,a.slot)
+  return {z, y: BASE_Y + a.shelf % 5 * ROW + BOOK_HEIGHT / 2}
 }
 
 export type Fixture = 'rules' | 'submit' | 'kiosk' | 'clock' | 'drink' | 'bed' | 'sink' | 'shower' | 'mirror'

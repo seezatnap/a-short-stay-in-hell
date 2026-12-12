@@ -1,7 +1,9 @@
 import * as T from 'three'
 import type { Palette } from './materials.ts'
 import { MeshWriter } from './mesh.ts'
-import { BOOK_HEIGHT, LOOP, RAIL, SLOT, mod } from '../game/layout.ts'
+import { AISLE_PITCH, BOOK_HEIGHT, RAIL, SLOT, along } from '../game/layout.ts'
+import { difference } from '../books/coordinates.ts'
+import type { Aisle } from '../books/address.ts'
 import type { Player } from '../game/player.ts'
 import { requests } from '../game/session.ts'
 
@@ -28,7 +30,7 @@ function closedBook(m:Palette) {
 
 export class ThrownBooks extends T.Group {
   private template:T.Group
-  private flights:{mesh:T.Group, t:number, x:number, y:number, z:number, vx:number, vy:number, vz:number}[]=[]
+  private flights:{mesh:T.Group, anchor:Aisle, t:number, x:number, y:number, z:number, vx:number, vy:number, vz:number}[]=[]
   constructor(m:Palette) {
     super()
     this.template=closedBook(m)
@@ -42,7 +44,7 @@ export class ThrownBooks extends T.Group {
     // Give even a steep downward throw enough lift to clear the pipe rail.
     const vx=Math.max(4.2,6.3*d.x)
     const vy=Math.max(1.72+Math.max(0,RAIL-x)*.35,2.52+3.05*d.y)
-    this.flights.push({mesh,t:0,x,y:p.eye-.13,z:p.z+.28*d.z,vx,vy,vz:d.z*6.15})
+    this.flights.push({mesh,anchor:p.anchor,t:0,x,y:p.eye-.13,z:p.z+.28*d.z,vx,vy,vz:d.z*6.15})
     this.add(mesh)
     this.update(p,0)
   }
@@ -61,7 +63,7 @@ export class ThrownBooks extends T.Group {
         this.flights.splice(i,1)
         continue
       }
-      const z=p.z+mod(f.z+f.vz*t-p.z+LOOP/2,LOOP)-LOOP/2
+      const z=f.z+f.vz*t+along(p.floor.side,difference(f.anchor,p.anchor).units)*AISLE_PITCH
       f.mesh.position.set(f.x+f.vx*t,f.y+t*(f.vy-4.905*t),z)
       f.mesh.rotation.set(-1.24+5.2*t,-.57+2.09*t,.13-3.37*t)
     }

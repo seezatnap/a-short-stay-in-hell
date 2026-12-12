@@ -1,9 +1,10 @@
 import { place, faceBook } from './position.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { Floor, type Address } from '../src/books/address.ts'
-import { FLOOR_BYTES } from '../src/books/format.ts'
-import { LEVEL, LOOP, SPAN, spineLocation } from '../src/game/layout.ts'
+import { Aisle, Floor, addressFrom, type Address } from '../src/books/address.ts'
+import { N } from '../src/books/format.ts'
+import { SHARED, VERTICAL, logSize } from '../src/books/coordinates.ts'
+import { LEVEL, SPAN, spineLocation } from '../src/game/layout.ts'
 import { LIGHT_YEAR, distanceTo, floorDifference } from '../src/game/distance.ts'
 import { nearestBooks } from '../src/game/nearby.ts'
 import { Session } from '../src/game/session.ts'
@@ -11,38 +12,38 @@ import { Session } from '../src/game/session.ts'
 test('light-year exponents on ordinary, adjacent enormous and extreme floors',()=>{
   const p=new Session().player
   p.floor=Floor.decimal(1)
-  const a={floor:Floor.decimal(41),aisle:12,shelf:61,slot:0}
-  const loc=spineLocation(a,p.z)
+  const a={floor:Floor.decimal(41),aisle:Aisle.at(12),shelf:61,slot:0}
+  const loc=spineLocation(a,p.anchor)
   const expected=Math.hypot(p.x,loc.z-p.z,40*LEVEL+loc.y-p.eye)
   assert.equal(distanceTo(p,a).metres,expected)
   assert.equal(distanceTo(p,a).exponent,Math.log10(expected/LIGHT_YEAR))
-  const huge=new Uint8Array(FLOOR_BYTES)
-  huge[0]=1
-  const high=Floor.fromDigits(huge)
+  const huge=new Uint8Array(N)
+  huge[0]=19
+  const high=addressFrom(huge).floor
   const low=high.step(-1)
   assert.equal(floorDifference(high,low).levels,1)
   assert.equal(floorDifference(low,high).levels,-1)
-  const top=Floor.fromDigits(new Uint8Array(FLOOR_BYTES).fill(94))
+  const top=addressFrom(new Uint8Array(N).fill(94)).floor
   p.floor=Floor.decimal(0)
   const result=distanceTo(p,{...a,floor:top})
   assert.equal(result.sign,1)
-  assert(Math.abs(result.exponent-(FLOOR_BYTES*Math.log10(95)+Math.log10(LEVEL/2/LIGHT_YEAR)))<1e-8)
+  assert(Math.abs(result.exponent-(logSize(VERTICAL)+Math.log10(LEVEL/2/LIGHT_YEAR)))<1e-8)
 })
 
 test('PRIME remains the middle HELL/1 address and nearby physical distances retain their signs',()=>{
   const p=new Session().player
   assert.equal(p.floor.label,'PRIME')
-  assert(p.floor.raw().every(d=>d===47))
+  assert(p.floor.raw().every((d,i)=>d===(i<SHARED?2:47)))
   assert(!p.floor.top && !p.floor.bottom)
   assert.equal(p.floor.digits.length,0)
   const bottom=Floor.decimal(0)
-  const top=Floor.fromDigits(new Uint8Array(FLOOR_BYTES).fill(94))
+  const top=addressFrom(new Uint8Array(N).fill(94)).floor
   const below=floorDifference(bottom,p.floor)
   const above=floorDifference(top,p.floor)
   assert.equal(below.sign,-1)
   assert.equal(above.sign,1)
   assert.equal(below.log10,above.log10)
-  assert(Math.abs(above.log10-(FLOOR_BYTES*Math.log10(95)-Math.log10(4)))<1e-8)
+  assert(Math.abs(above.log10-(logSize(VERTICAL)-Math.log10(4)))<1e-8)
   for(const n of [-4513,-48,-47,-1,0,1,47,48,4513]) {
     const target=Floor.prime(n)
     assert.equal(target.compare(p.floor),Math.sign(n))
@@ -53,19 +54,19 @@ test('PRIME remains the middle HELL/1 address and nearby physical distances reta
   }
 })
 
-test('outward scan includes all nearer spines even across levels, station gaps and circuit boundaries',()=>{
+test('outward scan includes all nearer spines even across levels, station gaps and the old loop boundaries',()=>{
   const p=new Session().player
-  for(const [x,z,floor,y] of [[1.36,24.26,1,0],[.35,0,0,0],[-9.99,-6.03,1,-3.8],[3,LOOP/2,5,0],[.76,-25.89,12,3.83]]) {
+  for(const [x,z,floor,y] of [[1.36,24.26,1,0],[.35,0,0,0],[-9.99,-6.03,1,-3.8],[3,6080.5,5,0],[.76,-25.89,12,3.83]]) {
     place(p,x,z,Floor.decimal(floor))
     p.y=y
     const radius=10.9
     const brute:string[]=[], actual:string[]=[]
-    const key=(a:Address)=>[a.floor.label,a.aisle,a.shelf,a.slot].join('/')
+    const key=(a:Address)=>[a.floor.label,a.aisle.label,a.shelf,a.slot].join('/')
     for(let n=Math.max(0,floor-5);n<=floor+5;n++) {
       const f=Floor.decimal(n)
-      for(let aisle=0;aisle<95;aisle++)for(let shelf=0;shelf<95;shelf++){
-        const mid={floor:f,aisle,shelf,slot:47}
-        if(Math.abs(spineLocation(mid,z).z-p.z)>radius+2)continue
+      for(let i=Math.floor(z/64)-2;i<=Math.floor(z/64)+2;i++)for(let shelf=0;shelf<95;shelf++){
+        const mid={floor:f,aisle:Aisle.at(i),shelf,slot:47}
+        if(Math.abs(spineLocation(mid).z-p.z)>radius+2)continue
         for(let slot=0;slot<95;slot++) {
           const a={...mid,slot}
           if(distanceTo(p,a).metres<=radius)brute.push(key(a))
@@ -88,8 +89,8 @@ test('opposing spines face back along z and nearest results are merged across bo
   const p=new Session().player
   for(const s of ['A','B'] as const) {
     p.floor=Floor.prime(0,s)
-    const a={floor:p.floor.opposite()!,aisle:94,shelf:69,slot:3}
-    const loc=spineLocation(a,-p.z)
+    const a={floor:p.floor.opposite()!,aisle:Aisle.at(94),shelf:69,slot:3}
+    const loc=spineLocation(a)
     const d=distanceTo(p,a)
     assert.equal(d.sign,0)
     assert.equal(d.metres,Math.hypot(SPAN-p.x,loc.z+p.z,loc.y-p.eye))
@@ -105,7 +106,7 @@ test('opposing spines face back along z and nearest results are merged across bo
       assert(Math.abs(metres-distanceTo(eye,address).metres)<1e-9)
       last=metres
       sides.add(address.floor.side)
-      const id=[address.floor.label,address.floor.side,address.aisle,address.shelf,address.slot].join('/')
+      const id=[address.floor.label,address.floor.side,address.aisle.label,address.shelf,address.slot].join('/')
       assert(!seen.has(id))
       seen.add(id)
       if(seen.size===3000)break
@@ -115,7 +116,7 @@ test('opposing spines face back along z and nearest results are merged across bo
 })
 
 test('the unpaired uppermost gallery can locate books on the highest opposite balcony',()=>{
-  const floor=Floor.fromDigits(new Uint8Array(FLOOR_BYTES).fill(94))
+  const floor=addressFrom(new Uint8Array(N).fill(94)).floor
   const p={floor,eye:1.62,x:SPAN-.2,z:25}
   const first=nearestBooks(p).next().value!
   assert.equal(first.address.floor.side,'A')
@@ -127,10 +128,10 @@ test('the unpaired uppermost gallery can locate books on the highest opposite ba
 test('catalogue guidance preserves player position and tracks exactly one spine',()=>{
   const s=new Session(),p=s.player
   const pos=[p.x,p.eye,p.z,p.floor,p.yaw,p.pitch]
-  const a={floor:p.floor,aisle:0,shelf:14,slot:26}
+  const a={floor:p.floor,aisle:Aisle.at(0),shelf:14,slot:26}
   s.guideTo({address:a})
   assert.deepEqual([p.x,p.eye,p.z,p.floor,p.yaw,p.pitch],pos)
-  assert.equal(s.waypoint()?.z,spineLocation(a,p.z).z)
+  assert.equal(s.waypoint()?.z,spineLocation(a,p.anchor).z)
   faceBook(p,{...a,slot:27})
   const hit=s.hit()
   assert(hit?.kind==='book'&&hit.address.slot===27)
@@ -146,7 +147,7 @@ test('catalogue guidance preserves player position and tracks exactly one spine'
   assert.equal(s.waypoint(),null)
 })
 
-import { N, PAGE_BYTES, pageText, visibleMatch } from '../src/books/format.ts'
+import { PAGE_BYTES, pageText, visibleMatch } from '../src/books/format.ts'
 import { validateQuery } from '../src/game/search.ts'
 
 test('literal case, whitespace and matches spanning rendered lines and pages',()=>{
@@ -168,7 +169,7 @@ test('waypoints work through doorways and repeated flights both above and below 
   for(const floor of [Floor.prime(3),Floor.prime(-3)]) for(const [x,z] of [[1.36,24.26],[-8.65,5],[-6.5,-3.03],[-4.53,-5.9],[-3.9,6]]) {
     const s=new Session(),p=s.player
     place(p,x,z,p.floor)
-    const a={floor,aisle:0,shelf:23,slot:31}
+    const a={floor,aisle:Aisle.at(0),shelf:23,slot:31}
     s.guideTo({address:a})
     for(let i=0;i<2200;i++) {
       const wp=s.waypoint()!

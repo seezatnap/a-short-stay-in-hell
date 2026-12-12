@@ -21,17 +21,18 @@
 
 In the reader, use the left and right arrows, A and D, the wheel or a swipe to turn pages. G selects a page, Home and End go to the first and last pages, V switches the spread, Z zooms and C returns to a highlighted match. Press E or Esc to close. On touchscreens, move with the stick and drag the view to look around.
 
-You start on **PRIME, side A**, at the middle of the library. The stairs lead to **PRIME+1** above and **PRIME-1** below.
+You start in the middle of the library on **floor PRIME, side A, aisle 00**. The stairs lead to **PRIME+1** above and **PRIME-1** below.
 
-You can carry one book. Taking another returns the previous one to its shelf. The lights switch on at 6 AM and off at 10 PM. Books thrown into the chasm reappear at dawn. Each side wraps after 19 rest areas. There are five aisles between stations. The opposing stair lobbies line up across the chasm every 320 metres.
+You can carry one book. Taking another returns the previous one to its shelf. The lights switch on at 6 AM and off at 10 PM. Books thrown into the chasm reappear at dawn. Opposite stair lobbies line up every 320 metres. Each interval contains five aisles.
 
 ## Reading locations
 
 The signs, catalogue and reader use **base 36**. The digits run from 0 to 9 and then A to Z, so `09` is followed by `0A` and `0Z` by `10`. Enter the codes in either case. Clocks, page numbers, distances and counts such as floors fallen stay in decimal.
 
 * **Floors** count from `00` at the bottom. You can also enter an offset from the middle. For example, `PRIME+A` is ten levels up and `PRIME-9IM7R` is 15,985,143 levels down. An absolute code starting with the word PRIME has a leading zero to distinguish it from the middle floor.
-* **Stations** run from `00` to `0I`. **Aisles, shelves and slots** each run from `00` to `2M`. For example, shelf 29 and slot 47 in older decimal notes are now marked `0T` and `1B`.
-* **Distant locations** show an ellipsis and the last six base-36 digits of the floor. Save the full location as a `.hell` file to find the same book again.
+* **Stations and aisles** increase in the same physical direction on both sides. They count outward from the middle in signed base 36. Heading straight ahead at the start takes you toward negative aisles. Walking 6.08 km from aisle `00` takes you to `-2N` or `2N`, depending on direction. Each has different books.
+* **Shelves and slots** run from `00` to `2M` within each aisle. Shelf 29 and slot 47 in decimal are marked `0T` and `1B`.
+* **Distant locations** show an ellipsis and the last six base-36 digits of each coordinate that is too long to display. Save the full location as a `.hell` file to find the same book again.
 
 ## Crossing the chasm
 
@@ -46,11 +47,29 @@ While flying, one real second advances the library clock by one second. The fall
 
 Each HELL/1 address generates a reproducible volume of 410 pages, with 40 lines of 80 printable ASCII characters per page. The browser computes text and addresses locally. Save the complete text as a `.txt` file or the full address as a `.hell` file.
 
-**How the sides work.** Each physical level L pairs the original HELL/1 floor numbers 2L on side B and 2L + 1 on side A. Both galleries have all 95 aisles, each with 95 shelves of 95 books. The count of original floor numbers is odd, so the highest level has only side B. Every original address occurs once. The file format and book permutation are unchanged, so older `.hell` files still open the identical volume. For a handwritten absolute floor number from the one-sided layout, divide by two, round down and convert the result to base 36. Choose B for an even original number or A for an odd one.
+Older `.hell` locations and full book files still identify the exact same volumes. Load the file to see its updated physical address. The horizontal expansion changed the meaning of older handwritten coordinates outside the central area.
 
 * **Text match** searches books in order of straight-line distance to their spines. Case and spaces matter. A match can span printed lines or pages. Try `HEL` from the starting position. Long phrases can take impractically long to locate this way. The separately labelled verified match provides a book containing the text without claiming it is nearest.
 * **Exact book match** inverts one complete volume. Short input is padded on the right with spaces.
 * **Guide me** marks the route, including any required crossing and stair flights. An address can be far beyond a practical walking distance.
+
+## Physical extent and address mapping
+
+| Axis | Count | Physical span |
+| --- | --- | --- |
+| Along the stacks | X = 19^3006 × 95^654055 aisles | ≈ 5.974 × 10^1,297,369 light-years |
+| Bottom to top | (Y + 1)/2 levels, with Y = 5^3006 × 95^654937 gallery rows | ≈ 5.972 × 10^1,297,369 light-years |
+
+The width and height differ by about 0.035%. The calculation uses 64 m per aisle including the share of each station and 3.84 m per level. The gap between the railings remains about 100 ft. The camera moves to a nearby station origin as you travel. The game retains the exact global address through walking, falling, crossing the chasm and climbing stairs.
+
+The [book permutation](src/books/mapping.ts) and the HELL/1 byte format are unchanged. The [physical layout](src/books/address.ts) decodes the 1,312,000 base-95 digits as follows.
+
+1. Split each of the first 3,006 digits into a horizontal remainder modulo 19 and a vertical quotient from 0 to 4. The original digit is exactly 19 × quotient + remainder.
+2. The next 654,054 digits extend the horizontal coordinate. The next 654,937 extend the gallery row. The third-to-last digit completes the horizontal coordinate after adding 47 modulo 95, keeping the original starting books in aisle 00.
+3. Divide the gallery row by two and round down for the level. Even rows are side B and odd rows are side A. Only the highest level has a single gallery, on B.
+4. The final two digits select one of 95 shelves and 95 slots. Every step is reversible. X × Y × 95² equals 95^1,312,000, exactly one position for every possible book.
+
+The [coordinate arithmetic](src/books/coordinates.ts) keeps common leading digits implicit. The [distance calculation](src/game/distance.ts) subtracts coordinates before taking logarithms so adjacent shelves stay distinguishable at either extreme.
 
 ## Development
 
@@ -63,7 +82,7 @@ npm run test:browser
 npm run test:browser -- --webkit --no-bench
 ```
 
-The browser tests exercise the production bundle, including book generation and downloads, catalogue guidance, rapid stair travel, the daily cycle, both outcomes of a grab, opposite lobby alignment and touch controls. They save screenshots under `output/browser/`. Use `npm run test:browser -- --dive-only` for just the chasm and crossing checks. Set `GAME_URL` to test a deployed build instead of starting the local preview.
+The browser tests exercise the production bundle, including book generation and downloads, catalogue guidance, rapid stair travel, the daily cycle, both outcomes of a grab, opposite lobby alignment and touch controls. They save screenshots under `output/browser/`. Use `npm run test:browser -- --dive-only` for the chasm and crossing checks or `npm run test:browser -- --gallery-only` for the 18.24 km horizontal traversal. Set `GAME_URL` to test a deployed build instead of starting the local preview.
 
 ## Hosting
 

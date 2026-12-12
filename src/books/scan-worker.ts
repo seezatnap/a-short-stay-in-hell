@@ -1,4 +1,5 @@
-import { FLOOR_BYTES, N } from './format.ts'
+import { N } from './format.ts'
+import { writePosition } from './address.ts'
 import { generate } from './mapping.ts'
 
 // No multi-megabyte books cross the worker boundary during a sweep.
@@ -12,13 +13,7 @@ worker.onmessage=({data})=>{
     return
   }
   try {
-    const {padding,digits,aisle,shelf,slot}=data
-    const start=FLOOR_BYTES-digits.length
-    position.fill(padding,0,start)
-    position.set(digits,start)
-    position[FLOOR_BYTES]=aisle
-    position[FLOOR_BYTES+1]=shelf
-    position[FLOOR_BYTES+2]=slot
+    writePosition(position,data)
     const offset=decoder.decode(generate(position)).indexOf(query)
     worker.postMessage({offset})
   }catch(error) {

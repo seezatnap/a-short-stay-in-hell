@@ -1,19 +1,19 @@
 import { place, faceBook } from './position.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { Floor } from '../src/books/address.ts'
+import { Aisle, Floor } from '../src/books/address.ts'
 import { Player } from '../src/game/player.ts'
-import { RAIL, RADIUS, LEVEL, station, spineLocation, spineAt, LOOP, PITCH } from '../src/game/layout.ts'
+import { RAIL, RADIUS, LEVEL, station, spineLocation, spineAt, PITCH } from '../src/game/layout.ts'
 
-test('all bays, row edges, slot limits, and wrap images agree', () => {
+test('all bays, row edges and slot limits agree across adjacent sections', () => {
   const floor = Floor.decimal(0)
   for (let aisle = 0; aisle < 95; aisle++) {
     for (let shelf = 0; shelf < 95; shelf++) {
       for (const slot of [0, 1, 47, 93, 94]) {
-        const a = {floor, aisle, shelf, slot}
+        const a = {floor, aisle:Aisle.at(aisle), shelf, slot}
         const s = spineLocation(a)
         assert.deepEqual(spineAt(s.z, s.y, floor), a)
-        assert.deepEqual(spineAt(s.z + LOOP, s.y, floor), a)
+        assert.deepEqual(spineAt(s.z + 6080, s.y, floor), {...a,aisle:Aisle.at(aisle+95)})
       }
     }
   }
@@ -40,7 +40,9 @@ test('stairs work up, down, and reversing on the landing at speed', () => {
   place(p,1, PITCH - 5, Floor.decimal(0))
   p.translate(-10,0)
   assert(p.x >= -5.25 && p.y === 0)
-  assert.equal(station(p.z), PITCH)
+  assert.equal(p.stationLabel, '01')
+  assert.equal(p.anchor.offset,5)
+  assert(Math.abs(station(p.z)) < 1e-6)
 })
 
 test('walls, beds, stair divider and railing resist high speed traversal', () => {
@@ -60,10 +62,10 @@ test('walls, beds, stair divider and railing resist high speed traversal', () =>
   assert(p.y > 0 && p.y < LEVEL/2)
 })
 
-test('aiming at a book returns its location across the whole circuit', () => {
+test('aiming at a book returns its location in both horizontal directions', () => {
   const p = new Player()
-  for (const aisle of [0, 1, 4, 5, 74, 94]) for (const shelf of [0, 1, 34, 55, 94]) {
-    const a = {floor:p.floor, aisle, shelf, slot:94}
+  for (const aisle of [-950, -95, -1, 0, 1, 4, 5, 74, 94, 95, 1234]) for (const shelf of [0, 1, 34, 55, 94]) {
+    const a = {floor:p.floor, aisle:Aisle.at(aisle), shelf, slot:94}
     faceBook(p,a)
     const hit = p.pick()
     assert(hit?.kind === 'book')

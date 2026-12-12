@@ -1,6 +1,6 @@
 import { same, two, type Address } from '../books/address.ts'
 import { BATH_DOOR, BED_DOOR, DIVIDER, FOYER, RAIL, STAIR_END, STAIR_START,
-  atStation, spineLocation, station, type Fixture } from './layout.ts'
+  AISLES_PER_STATION, PITCH, HALF_STATION, along, atStation, spineLocation, station, type Fixture } from './layout.ts'
 import { type Destination } from './distance.ts'
 import { Player, type Hit, type View } from './player.ts'
 
@@ -133,7 +133,7 @@ export class Session {
     const target=this.destination
     if(!target || this.player.dive.active || (this.held && same(target,this.held)))return null
     const p=this.player
-    const base=station(p.z)
+    const base=p.anchor.endStation?0:station(p.z)
     const dz=p.z-base
     const point=(x:number,z:number,description:string,y=1.3)=>({x,y,z:z+base,description})
     const across=target.floor.side!==p.floor.side
@@ -170,7 +170,15 @@ export class Session {
       return point(STAIR_START-.47,lane,up?'Stairs up':'Stairs down',up?1.49:.94)
     }
     if(p.x<.34 && atStation(p.z))return point(1.43,Math.max(-6.7,Math.min(7.35,dz)),'Back to stacks')
-    const shelf=spineLocation(target,p.z)
+    // A distant result may have a z coordinate beyond Number.MAX_VALUE.
+    // Point to the next real station until the shelf is within one pitch.
+    const direction=along(p.floor.side,target.aisle.compare(p.anchor))
+    const shift=direction*p.z < -HALF_STATION ? 0 : direction
+    const next=p.anchor.step(along(p.floor.side,shift)*AISLES_PER_STATION)
+    if(next && direction && along(p.floor.side,target.aisle.compare(next))*direction>0) {
+      return point(1.32,shift*PITCH-base,'Station '+next.stationLabel)
+    }
+    const shelf=spineLocation(target,p.anchor)
     const near=Math.abs(shelf.z-p.z)<1.8
     return {x:near?0:1.12,y:near?shelf.y:1.42,z:shelf.z,description:this.gone(target)?'Returns at dawn':'Located book'}
   }

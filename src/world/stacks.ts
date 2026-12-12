@@ -1,6 +1,6 @@
 import * as T from 'three'
-import { type Address, type Floor, same, locationCode } from '../books/address.ts'
-import { BASE_Y, BAY, BOARD, BOOK_HEIGHT, CASE_HEIGHT, ROW, SLOT, aisleAt, bayIndex, bayStart, isCase, mod, spineLocation } from '../game/layout.ts'
+import { type Address, type Floor, type Side, type Aisle, same, locationCode } from '../books/address.ts'
+import { BASE_Y, BAY, BOARD, BOOK_HEIGHT, CASE_HEIGHT, ROW, SLOT, localAisle, orientAisle, bayIndex, bayStart, isCase, mod, spineLocation } from '../game/layout.ts'
 import { type Palette } from './materials.ts'
 import { MeshWriter, type Materials } from './mesh.ts'
 import { canvas, circle, codeFont, gradient, label, line, rect, rowBooks, texture, type Draw } from './paint.ts'
@@ -43,28 +43,29 @@ const labels:Draw = (c,w,h) => {
   }
 }
 
-const aisleLabels:Draw = (c,w,h) => {
-  const a=w/10,b=h/10
-  rect(c,'#383832',0,0,w,h)
-  for(let i=0;i<95;i++) {
-    const x=i%10*a, y=(9-Math.floor(i/10))*b
-    rect(c,'#deceaa',x+4,y+4,a-8,b-8)
-    rect(c,'#283c35',x+7,y+7,a-14,b-14)
-    label(c,'AISLE',x+82,y+b*.5,43,'#f3e8cb')
-    line(c,'#b8ad8d',1.4,x+143,y+19,x+143,y+b-19)
-    label(c,locationCode(i),x+194,y+b*.5,52,'#fff1cc','center',codeFont)
-    for(const pos of [x+17,x+a-17]) {
-      circle(c,'#23251f',pos,y+b/2+1,4)
-      circle(c,'#a1967d',pos,y+b/2,3)
-    }
+// At most four aisle centers fit in the 61-bay sign window. Repaint
+// only the tile that enters the window, independent of world length.
+const SIGN_COUNT = 4
+const SIGN_W = 512, SIGN_H = 160
+function drawAisle(c:CanvasRenderingContext2D,i:number,code:string) {
+  const y=(SIGN_COUNT-1-i)*SIGN_H
+  rect(c,'#383832',0,y,SIGN_W,SIGN_H)
+  rect(c,'#deceaa',8,y+8,496,144)
+  rect(c,'#283c35',14,y+14,484,132)
+  label(c,'AISLE',134,y+80,76,'#f3e8cb')
+  line(c,'#b8ad8d',2.8,233,y+38,233,y+122)
+  label(c,code,352,y+80,Math.min(99,340/code.length),'#fff1cc','center',codeFont)
+  for(const x of [34,478]) {
+    circle(c,'#23251f',x,y+82,8)
+    circle(c,'#a1967d',x,y+80,6)
   }
 }
 
-function aisleSigns(m:Materials,aisle:number) {
+function aisleSigns(m:Materials,i:number) {
   const b=new MeshWriter()
   for(const bay of [-9,-3,3,9]) {
     b.use('plain').box(-.249,2.525,bay*BAY,.046,.31,.991,0x424338,0,['+x'])
-    b.use('aisles').face(-.226,2.525,bay*BAY,.991,.31,'+x',0xffffff,[aisle%10/10,Math.floor(aisle/10)/10,.1,.1])
+    b.use('aisles').face(-.226,2.525,bay*BAY,.991,.31,'+x',0xffffff,[0,i/SIGN_COUNT,1,1/SIGN_COUNT])
   }
   return b.build(m)
 }
@@ -207,6 +208,10 @@ export class Stacks extends T.Group {
   near: NearBay[] = []
   plates: T.Group[]
   signs: T.Group[]
+  private signTexture = texture(SIGN_W,SIGN_H*SIGN_COUNT,()=>{},8,false)
+  private codes: string[] = []
+  private side?: Side
+  private anchor?: Aisle
   center = -10000
   private lastFocus: Address | null = null
   private focus: { bay: NearBay, i: number, x: number } | null = null
@@ -216,8 +221,8 @@ export class Stacks extends T.Group {
   constructor(m:Palette) {
     super()
     m.material('plates',{tex:texture(640,19*56,labels,4,false),polish:.17})
-    m.material('aisles',{tex:texture(2560,800,aisleLabels,8,false),emissive:.15})
-    this.signs=Array.from({length:95},(_,i)=>aisleSigns(m.list,i))
+    m.material('aisles',{tex:this.signTexture,emissive:.15})
+    this.signs=Array.from({length:SIGN_COUNT},(_,i)=>aisleSigns(m.list,i))
     this.add(...this.signs)
     this.frames = new Instances(carcass().build(m.list),110)
     this.farBooks = new Instances(farRow().build(m.list),110)
@@ -232,22 +237,27 @@ export class Stacks extends T.Group {
     this.add(...this.plates)
   }
 
-  private bind(a:Address,z:number) {
-    const i = bayIndex(spineLocation(a,z).z)
+  private bind(a:Address) {
+    const i = bayIndex(spineLocation(a,this.anchor).z)
     const bay = this.near.find(b=>b.index===i)
     if (bay) return {bay,i:(a.shelf%5)*95+a.slot}
   }
 
-  update(z:number,floor:Floor, aim:Address|null, removed: Address[], revision:number,dt:number) {
+  update(z:number,floor:Floor,anchor:Aisle,aim:Address|null,removed:Address[],revision:number,dt:number) {
     const index = bayIndex(z)
-    const change = this.center !== index
+    const change = this.center !== index || this.anchor !== anchor || this.side !== floor.side
     const reset = change || this.revision !== revision
-    if (reset || !aim || !this.lastFocus || !same(aim,this.lastFocus)) {
+    const tracking=aim && this.lastFocus && same(aim,this.lastFocus)
+    // The same book can move to a new instance when the origin shifts.
+    const pull=tracking && this.focus ? this.focus.x : 0
+    if (reset || !tracking) {
       if(this.focus) this.focus.bay.translateBook(this.focus.i,0)
       this.focus = this.lastFocus = null
     }
     if (change) {
       this.center = index
+      this.anchor = anchor
+      this.side = floor.side
       // Keep the float32 instance translations local to the current bay.
       this.position.z = bayStart(index)+BAY/2
       this.frames.reset()
@@ -270,7 +280,16 @@ export class Stacks extends T.Group {
           bay.visible = true
         } else this.farBooks.push(tmp)
         if(mod(i,100)%19===9 && delta<31) {
-          const label=this.signs[aisleAt(this.position.z+origin)]
+          const local=localAisle(this.position.z+origin)
+          const aisle=anchor.step(orientAisle(floor.side,local))
+          if(!aisle)continue
+          const tile=mod(local,SIGN_COUNT)
+          const label=this.signs[tile]
+          if(this.codes[tile]!==aisle.label) {
+            this.codes[tile]=aisle.label
+            drawAisle(this.signTexture.image.getContext('2d')!,tile,aisle.label)
+            this.signTexture.needsUpdate=true
+          }
           label.visible=true
           label.position.z=origin
         }
@@ -287,7 +306,7 @@ export class Stacks extends T.Group {
       this.missing.length = 0
       for (const a of removed) {
         if (!a.floor.equals(floor)) continue
-        const address = this.bind(a,z)
+        const address = this.bind(a)
         if (address) {
           this.missing.push(address)
           address.bay.translateBook(address.i,-1)
@@ -295,10 +314,11 @@ export class Stacks extends T.Group {
       }
     }
     if(aim && !this.focus) {
-      const address = this.bind(aim,z)
+      const address = this.bind(aim)
       if (address) {
         this.lastFocus = aim
-        this.focus = {...address,x:0}
+        this.focus = {...address,x:pull}
+        if(pull) address.bay.translateBook(address.i,pull)
       }
     }
     if (this.focus && this.focus.x<.0699) {

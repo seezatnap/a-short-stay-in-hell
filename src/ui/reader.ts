@@ -14,7 +14,7 @@ export function download(name:string, data:Uint8Array) {
 }
 
 export function volumeName(a:Address) {
-  return ['volume',a.floor.label,a.floor.side,locationCode(a.aisle),locationCode(a.shelf),locationCode(a.slot)].join('-')
+  return ['volume',a.floor.label,a.floor.side,a.aisle.label,locationCode(a.shelf),locationCode(a.slot)].join('-')
 }
 
 export class Reader {
@@ -58,7 +58,7 @@ export class Reader {
         <div class="reader-bar">
           <div class="read-address">
             ${icon('book',29)}
-            <div><span class="caps">Floor ${a.floor.label} · Side ${a.floor.side} · Aisle ${locationCode(a.aisle)}</span>
+            <div><span class="caps">Floor ${a.floor.label} · Side ${a.floor.side} · Aisle ${a.aisle.label}</span>
             <h2>Shelf <span>${locationCode(a.shelf)}</span> <i>·</i> Slot <span>${locationCode(a.slot)}</span></h2></div>
           </div>
           <div class="reader-actions">
@@ -245,7 +245,7 @@ export class Reader {
     leaf.setAttribute('aria-label','Page '+n)
     const odd=side==='left'
     leaf.innerHTML=`
-      <div class="paper-head"><em></em>${odd?'Floor '+a.floor.label+' · Side '+a.floor.side+' · Aisle '+locationCode(a.aisle):'Shelf '+locationCode(a.shelf)+' &nbsp; / &nbsp; Slot '+locationCode(a.slot)}<em></em></div>
+      <div class="paper-head"><em></em>${odd?'Floor '+a.floor.label+' · Side '+a.floor.side+' · Aisle '+a.aisle.label:'Shelf '+locationCode(a.shelf)+' &nbsp; / &nbsp; Slot '+locationCode(a.slot)}<em></em></div>
       <pre></pre><div class="folio">${n}</div>`
     if(this.bytes) {
       const body=leaf.querySelector('pre')!

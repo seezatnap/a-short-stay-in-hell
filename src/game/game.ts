@@ -10,12 +10,12 @@ import { Hud } from '../ui/hud.ts'
 import { Reader } from '../ui/reader.ts'
 import { Panels, type Panel } from '../ui/panels.ts'
 import { el } from '../ui/icons.ts'
-import { aisleAt, station } from './layout.ts'
+import { station } from './layout.ts'
 import { setAnalytics } from '../analytics.ts'
 
 function address(a:Address|null) {
   if(!a)return null
-  return {floor:a.floor.label,side:a.floor.side,aisle:a.aisle,shelf:a.shelf,slot:a.slot}
+  return {floor:a.floor.label,side:a.floor.side,aisle:a.aisle.offset??a.aisle.label,shelf:a.shelf,slot:a.slot}
 }
 const pretty=(v:number)=>Math.round(v*1000)/1000
 const dialogs: Panel[]=['pause','time','bed','help','settings','catalogue','kiosk','rules']
@@ -407,9 +407,9 @@ export class Game {
   text() {
     const s=this.session,p=s.player,hit=s.hit()
     return JSON.stringify({
-      mode:this.mode, coordinates:'metres. +x toward railing, -x toward rooms, -z along initial corridor, y up. yaw in radians from -z toward +x.',
-      player:{x:pretty(p.x),z:pretty(p.z),y:pretty(p.y),yaw:pretty(p.yaw),pitch:pretty(p.pitch),speed:pretty(p.velocity),
-        floor:p.floor.label,side:p.floor.side,aisle:aisleAt(p.z),zone:p.zone,stairs:p.flight,locked:this.input.locked},
+      mode:this.mode, coordinates:'Local metres rebased every 320 m. Signed aisle and station codes increase along +z on A and -z on B. +x toward railing, -x toward rooms, -z along initial corridor, y up. yaw in radians from -z toward +x.',
+      player:{x:pretty(p.x),z:pretty(p.z),y:pretty(p.y),yaw:p.yaw,pitch:p.pitch,speed:pretty(p.velocity),
+        floor:p.floor.label,side:p.floor.side,aisle:p.aisle.offset??p.aisle.label,station:p.stationLabel,zone:p.zone,stairs:p.flight,locked:this.input.locked},
       canJump:p.dive.canJump,
       dive:{phase:p.dive.phase,metres:pretty(p.dive.metres),floors:p.dive.floors,speed:pretty(p.dive.speed),
         edge:p.dive.flying?pretty(p.dive.edge):null,canGrab:p.dive.canGrab,catchChance:CATCH_CHANCE,

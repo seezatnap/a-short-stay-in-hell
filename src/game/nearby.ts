@@ -1,36 +1,41 @@
-import type { Address } from '../books/address.ts'
+import { CENTRE, type Address, type Aisle, type Side } from '../books/address.ts'
 import type { Eye } from './distance.ts'
-import { BASE_Y, BOOK_HEIGHT, LEVEL, LOOP, ROW, SPAN, clamp, mod, spineLocation } from './layout.ts'
+import { AISLES_PER_STATION, BASE_Y, BOOK_HEIGHT, LEVEL, PITCH, ROW, SPAN, clamp, mod, orientAisle, spineZ } from './layout.ts'
 
 const HEIGHT = BASE_Y+BOOK_HEIGHT/2
-const COLUMNS = 95*19*95 // vertical stacks of 5 spines in one circuit
+const PER_AISLE = 19*95
 
 // The horizontal positions are identical across every floor. Start at
 // the binary-search insertion point, then merge the left and right walks.
 function column(i:number, z:number) {
-  const col=mod(i,COLUMNS)
-  const bay=Math.floor(col/95)
-  const location={aisle:Math.floor(bay/19),shelf:bay%19*5,slot:col%95}
-  const dz=spineLocation(location,LOOP/2).z+Math.floor(i/COLUMNS)*LOOP-z
-  return {location,dz}
+  const local=Math.floor(i/PER_AISLE)
+  const shelf=mod(Math.floor(i/95),19)*5, slot=mod(i,95)
+  return {local,shelf,slot,dz:spineZ(local,shelf,slot)-z}
 }
 
-function *columns(z:number) {
-  let lo=0,hi=COLUMNS
+function *columns(z:number,anchor:Aisle,side:Side) {
+  // Bracket the viewer by the two adjacent stations, then lazily explore
+  // as far as the current search requires in either direction.
+  let lo=Math.floor(z/PITCH)*AISLES_PER_STATION*PER_AISLE,hi=lo+AISLES_PER_STATION*PER_AISLE
   while(lo<hi) {
     const mid=Math.floor((lo+hi)/2)
     if(column(mid,z).dz<0)lo=mid+1
     else hi=mid
   }
+  const at=(i:number)=>{
+    const {local,shelf,slot,dz}=column(i,z)
+    const aisle=anchor.step(orientAisle(side,local))
+    return aisle ? {location:{aisle,shelf,slot},dz} : null
+  }
   let l=lo-1,r=lo
-  let left=column(l,z),right=column(r,z)
-  for(let n=0;n<COLUMNS;n++) {
-    if(-left.dz<=right.dz) {
+  let left=at(l),right=at(r)
+  while(left||right) {
+    if(left && (!right || -left.dz<=right.dz)) {
       yield left
-      left=column(--l,z)
+      left=at(--l)
     } else {
-      yield right
-      right=column(++r,z)
+      yield right!
+      right=at(++r)
     }
   }
 }
@@ -77,12 +82,12 @@ export type Nearby = { address:Address, metres:number }
 /** One cursor per row within the current radius. Each unopened row is
  * bounded by its vertical separation alone. No full floor is materialized. */
 function *gallery(origin:Eye):Generator<Nearby,void> {
-  const p={x:origin.x,z:mod(origin.z,LOOP),eye:origin.eye,floor:origin.floor}
+  const p=origin
   const heights=rows(p)
   let next=heights.next().value
   function *rowStream(height:Exclude<typeof next,void>) {
     const {floor,row,dy}=height
-    for(const {location,dz} of columns(p.z)) {
+    for(const {location,dz} of columns(p.z,p.anchor??CENTRE,p.floor.side)) {
       const address={...location,floor,shelf:location.shelf+row}
       yield {address,r2:dz*dz+dy*dy}
     }
@@ -110,7 +115,7 @@ function *gallery(origin:Eye):Generator<Nearby,void> {
 export function *nearestBooks(p:Eye):Generator<Nearby,void> {
   const opposite=p.floor.opposite()
   const here=gallery(p)
-  const there=gallery({x:SPAN-p.x,z:-p.z,eye:p.eye+(opposite?0:LEVEL),
+  const there=gallery({x:SPAN-p.x,z:-p.z,anchor:p.anchor,eye:p.eye+(opposite?0:LEVEL),
     floor:opposite??p.floor.step(-1).opposite()!})
   let a=here.next().value,b=there.next().value
   while(a||b) {

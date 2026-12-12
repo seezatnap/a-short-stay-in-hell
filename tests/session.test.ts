@@ -2,7 +2,7 @@ import { place, faceBook } from './position.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Session, timeLabel } from '../src/game/session.ts'
-import { Floor } from '../src/books/address.ts'
+import { Aisle, Floor } from '../src/books/address.ts'
 
 test('exact opening time, midnight, dark and dawn',()=>{
   const s=new Session()
@@ -23,7 +23,7 @@ test('exact opening time, midnight, dark and dawn',()=>{
   assert.equal(s.day,3)
 })
 
-const book={floor:Floor.decimal(2),aisle:0,shelf:8,slot:47}
+const book={floor:Floor.decimal(2),aisle:Aisle.at(0),shelf:8,slot:47}
 
 test('carry, reject invalid toss, discard, recover and return',()=>{
   const s=new Session()

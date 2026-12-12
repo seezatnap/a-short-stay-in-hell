@@ -34,12 +34,12 @@
 .slider output {font:12px var(--mono);width:65px;text-align:right;color:#f1dfb7}
 .setting-row select,.book-search select,.book-search input,.book-search textarea {border:1px solid #f8ebca42;border-radius:6px;background:#1619159c;color:var(--ivory);padding:8px 10px;line-height:1.4;min-width:0;font-size:13px}
 .setting-row input {accent-color:var(--gold);width:18px;height:18px}
-.address-grid {display:grid;grid-template-columns:minmax(0,1.65fr) .8fr repeat(3,minmax(0,1fr));text-align:center;border:1px solid #fff1cc4a;border-width:1px 0;padding:16px 0 14px;margin:20px 0}
+.address-grid {display:grid;grid-template-columns:minmax(0,1.85fr) .78fr minmax(0,1.5fr) repeat(2,minmax(0,1fr));text-align:center;border:1px solid #fff1cc4a;border-width:1px 0;padding:16px 0 14px;margin:20px 0}
 .address-grid>div+div {border-left:1px solid #fff1cc4a}
 .address-grid strong {display:block;font:400 28px/32px var(--mono);margin-top:8px}
 .address-grid .long {font:13px/32px var(--mono);overflow-wrap:anywhere}
 .address-grid>div:first-child strong:not(.long) {font-size:clamp(15px,4.1vw,24px);line-height:32px}
-.fields {display:grid;grid-template-columns:1.8fr .86fr repeat(3,minmax(0,1fr));gap:10px}
+.fields {display:grid;grid-template-columns:1.96fr .9fr 1.36fr repeat(2,minmax(0,1fr));gap:10px}
 .fields label {min-width:0}
 .fields label {display:grid;gap:7px;color:#dfd5c1;text-transform:uppercase;font:11px/1.25 var(--mono);letter-spacing:.1em}
 .fields input,.fields select {width:100%;min-width:0;font:15px var(--mono);padding-inline:9px;text-transform:uppercase}
@@ -90,6 +90,19 @@
 .distance-row sup {font-size:14px}
 .distance-row strong span {font:500 14px Inter,sans-serif;color:var(--ivory)}
 .distance-row small {color:#d4d2c8;font:12px var(--mono)}
+.axis-distance {flex:1 0 100%;display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:9px}
+.axis-distance>div {display:grid;gap:5px}
+.extent {margin:22px 0 0}
+.axis-distance .caps {font-size:10px;letter-spacing:.105em}
+.axis-distance span {font:16px var(--mono)}
+.axis-distance span sup {font-size:11px}
+@media(max-width:390px) {
+  .address-grid strong{font-size:21px}
+  .address-grid .long{font-size:9px}
+  .address-grid .caps,.axis-distance .caps {font-size:8px}
+  .axis-distance span {font-size:14px}
+  .axis-distance span sup {font-size:9px}
+}
 .active-route {margin-bottom:18px;border-bottom:1px solid #fff3d621;padding-bottom:14px}
 .active-route>span {display:flex;align-items:center;gap:9px;color:var(--gold);font-size:13px}
 .active-route .text-btn {margin:0}

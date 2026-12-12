@@ -6,7 +6,8 @@ import { Stacks } from './stacks.ts'
 import { Palette } from './materials.ts'
 import { ThrownBooks } from './props.ts'
 import { galleryWalls, Station } from './station.ts'
-import { station } from '../game/layout.ts'
+import { SPAN, station } from '../game/layout.ts'
+import { MeshWriter } from './mesh.ts'
 import { LandingPool } from './impact.ts'
 
 export class World {
@@ -20,6 +21,7 @@ export class World {
   private galleries: ReturnType<typeof galleryWalls>
   thrown: ThrownBooks
   private pool=new LandingPool()
+  private wall?: T.Group
   dayColor = new T.Color()
   quality = 1
   fov = 68
@@ -55,13 +57,23 @@ export class World {
     this.dayColor.setRGB(f.x,f.y,f.z,T.SRGBColorSpace).multiplyScalar(.01+.99*light)
     this.renderer.setClearColor(this.dayColor)
     this.corridor.update(z,player.dive)
+    const end=player.wallZ
+    if(end!==null) {
+      if(!this.wall) {
+        this.wall=new MeshWriter('concrete').face(0,0,0,SPAN+2,416,'+z',0xd2cabb,[0,0,10,416]).build(this.palette.list)
+        this.scene.add(this.wall)
+      }
+      this.wall.visible=true
+      this.wall.position.set(SPAN/2,0,end)
+      this.wall.rotation.y=end>0?Math.PI:0
+    } else if(this.wall)this.wall.visible=false
     this.galleries.position.z=station(z)
     this.galleries.update(player.dive)
     this.pool.update(player,light)
     this.stacks.visible=this.thrown.visible=!player.dive.outside
     if(player.dive.outside)this.station.visible=false
     else {
-      this.stacks.update(z,floor,aim,missing,revision,dt)
+      this.stacks.update(z,floor,player.anchor,aim,missing,revision,dt)
       this.station.update(player,minutes)
       this.thrown.update(player,dt)
       this.station.tray.update(served,dt)

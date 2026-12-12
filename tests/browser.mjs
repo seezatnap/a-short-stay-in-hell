@@ -168,7 +168,7 @@ async function catalogue() {
   await find('A Short Stay in Hell')
   await page.locator('.result').waitFor()
   assert.equal(await page.locator('.distance-row small').textContent(),'Below you')
-  assert.equal(await page.locator('.distance-row sup').textContent(),'2,594,751.19')
+  assert.equal(await page.locator('.distance-row > strong sup').textContent(),'1,297,369.45')
   assert.equal(await page.locator('.address-grid strong').nth(1).textContent(),'B')
   await snap('exact-below')
   await press('catalogue')
@@ -176,9 +176,10 @@ async function catalogue() {
   await page.locator('.result').waitFor()
   const fields=await page.locator('.address-grid strong').allTextContents()
   assert.match(fields[0],/^…[0-9A-Z]{6}$/)
-  assert.deepEqual(fields.slice(1),['A','1I','0Z','0O'])
+  assert.deepEqual(await page.locator('.axis-distance sup').allTextContents(),['1,297,369.28','1,297,368.80'])
+  assert.deepEqual(fields.slice(1),['A','-…OPQH0Z','0Z','0O'])
   assert.equal(await page.locator('.distance-row small').textContent(),'Above you')
-  assert.equal(await page.locator('.distance-row sup').textContent(),'2,594,750.87')
+  assert.equal(await page.locator('.distance-row > strong sup').textContent(),'1,297,369.30')
   await snap('exact')
   await press('guide-result')
   assert.equal((await state()).player.floor,start.floor)
@@ -904,6 +905,98 @@ async function oppositeLobby() {
   console.log('OK aligned station jump, side B foyer and both stair directions')
 }
 
+async function longGallery() {
+  await visit()
+  await key('h')
+  assert.match(await page.locator('.help').innerText(),/5\.974 × 10[\s\S]*5\.972 × 10/)
+  await snap('extent')
+  await key('Escape')
+  await aim(-Math.PI/2,.1135)
+  const original=(await state()).hit.address
+  assert.equal(original.aisle,0)
+  await key('e')
+  await ready()
+  const central=await download('book-file')
+  await key('t')
+  await tick(30)
+  await key('c')
+  await page.locator('[name=aisle]').fill('2n')
+  await page.locator('#by-coordinates [type=submit]').click()
+  assert.match(await page.locator('.distance-row small').textContent(),/Same floor · 6.08 km/)
+  await press('guide-result')
+  await tick(10)
+  assert.equal((await state()).guide.waypoint.description,'Station 01')
+  await aim(0,0)
+  for(let n=1;n<=19;n++) {
+    if(n===1) {
+      // Strafe two centimetres across the camera's origin shift while
+      // looking at the very same book on either side of the boundary.
+      await move('s',135.73)
+      await aim(-Math.PI/2,.1135)
+      const before=await state()
+      assert.equal(before.player.z,159.99)
+      assert.equal(before.hit.address.aisle,2)
+      await snap('before-shift')
+      await move('a',.02)
+      const after=await state()
+      assert.equal(after.player.z,-159.99)
+      assert.deepEqual(after.hit.address,before.hit.address)
+      await snap('after-shift')
+      await aim(0,0)
+      await move('s',184.25)
+    } else await move('s',320)
+    const report=await state()
+    assert.equal(report.player.aisle,n*5)
+    assert.equal(report.player.station,n.toString(36).toUpperCase().padStart(2,'0'))
+    assert.equal(report.player.floor,'PRIME')
+    assert(Math.abs(report.player.z-24.26)<.001)
+    assert.equal(report.held.aisle,0)
+  }
+  await aim(-Math.PI/2,.1135)
+  const remote=(await state()).hit
+  assert.deepEqual(remote.address,{...original,aisle:95})
+  assert.equal(remote.action,'Read located book')
+  assert.match(await page.locator('#coordinates').textContent(),/Aisle 2N · Shelf 0T · Slot 06/)
+  await snap('beyond-loop')
+  await key('e')
+  await ready()
+  const volume=await download('book-file')
+  assert.notEqual(hash(central),hash(volume))
+  const loc=await download('address-file')
+  assert.equal(hash(generate(decodePosition(new Uint8Array(loc)))),hash(volume))
+  await key('Escape')
+  await key('c')
+  await page.locator('#prefix').fill(volume.subarray(300,332).toString('ascii'))
+  await page.locator('#by-text [type=submit]').click()
+  await page.locator('.result').waitFor()
+  assert.deepEqual(await page.locator('.address-grid strong').allTextContents(),['PRIME','A','2N','0T','06'])
+  await key('Escape')
+  await aim(0,0)
+  await move('s',4.54)
+  await aim(-Math.PI/2,.52)
+  await snap('aisle-2n')
+  await aim(0,0)
+  await move('w',28.8)
+  assert.equal(await page.locator('#location-zone').textContent(),'Station 0J')
+  await move('w',6080-24.26)
+  await aim(-Math.PI/2,.1135)
+  assert.equal((await state()).player.aisle,0)
+  assert.equal((await state()).hit,null)
+  await key('r')
+  await tick(50)
+  assert.deepEqual((await state()).hit.address,original)
+  await aim(0,0)
+  await move('w',6080)
+  await aim(-Math.PI/2,.1135)
+  assert.deepEqual((await state()).hit.address,{...original,aisle:-95})
+  await key('c')
+  assert.equal(await page.locator('[name=aisle]').inputValue(),'-2N')
+  await page.locator('#by-coordinates [type=submit]').click()
+  assert.match(await page.locator('.distance-row small').textContent(),/Same floor · 1.37 m/)
+  await snap('negative-aisle')
+  console.log('OK continuous 18.24 km walk, differing books, guide, station signs, search, inventory and negative aisles')
+}
+
 async function performanceCheck(){
   await page.setViewportSize({width:1920,height:1080})
   await visit(false)
@@ -922,25 +1015,28 @@ async function performanceCheck(){
     const gpu=debug?gl.getParameter(debug.UNMASKED_RENDERER_WEBGL):gl.getParameter(gl.RENDERER)
     const pretend=(code,on)=>window.dispatchEvent(new KeyboardEvent(on?'keydown':'keyup',{code}))
     const t0=performance.now()
-    const start=report().player.z
+    const globalZ=({player})=>player.z+320*parseInt(player.station,36)
+    const start=globalZ(report())
     const times=[]
     pretend('ShiftLeft',true)
     pretend('KeyW',true)
-    for(let i=0;i<250;i++) {
+    for(let i=0;i<1800;i++) {
       const t=await new Promise(requestAnimationFrame)
       times.push(t)
-      if(t-t0>9000)break
+      if(t-t0>6600)break
     }
     pretend('KeyW',false)
     pretend('ShiftLeft',false)
     const final=report(), elapsed=(times.at(-1)-times[0])/1000
     const intervals=times.slice(1).map((t,i)=>t-times[i]).sort((a,b)=>a-b)
     return {gpu,frames:intervals.length,fps:+(intervals.length/elapsed).toFixed(1),
-      p95ms:+intervals[Math.floor(intervals.length*.95)].toFixed(1),metres:+(start-final.player.z).toFixed(2),
+      p95ms:+intervals[Math.floor(intervals.length*.95)].toFixed(1),metres:+(start-globalZ(final)).toFixed(2),
+      station:final.player.station,
       speed:final.player.speed,x:final.player.x,scale:final.render.scale,width:canvas.width,height:canvas.height}
   })
   assert(info.x<3.35)
   assert(info.metres>1)
+  if(info.fps>=45)assert.equal(info.station,'-01')
   console.log('Sprint',JSON.stringify(info))
   await snap('sprint')
   // At the default heading a full sprint takes us to the railing.
@@ -969,7 +1065,8 @@ try {
   const ctx=await browser.newContext({viewport:{width:1280,height:740}})
   await setup(ctx)
   const diveOnly=process.argv.includes('--dive-only')
-  if(!process.argv.includes('--inputs-only')&&!diveOnly) {
+  const longOnly=process.argv.includes('--gallery-only')
+  if(!process.argv.includes('--inputs-only')&&!diveOnly&&!longOnly) {
     await catalogue()
     await stairsAndBook()
     await belowPrime()
@@ -978,11 +1075,12 @@ try {
     await station()
     await mobile()
   }
-  if(!process.argv.includes('--inputs-only')) {
+  if(!process.argv.includes('--inputs-only')&&!diveOnly)await longGallery()
+  if(!process.argv.includes('--inputs-only')&&!longOnly) {
     await dive()
     await oppositeLobby()
   }
-  if(!diveOnly) {
+  if(!diveOnly&&!longOnly) {
     if(!isWebKit)await pointerLock()
     if(!process.argv.includes('--no-bench'))await performanceCheck()
     await touch()

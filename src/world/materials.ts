@@ -54,7 +54,8 @@ const fragmentShader = /* glsl */`
   void main(){
     vec2 uv = vUv;
     if (pipePaint>.5) {
-      uv = vec2((vPos.z+vPos.x)*1.47,(vPos.y+vPos.x*.73)*2.94);
+      // Exactly 470 texture repeats per 320 m camera rebase.
+      uv = vec2((vPos.z+vPos.x)*1.46875,(vPos.y+vPos.x*.73)*2.94);
     }
     vec4 tex = texture2D(surfaceMap,uv);
     vec3 c = vColor * mix(vec3(1.),tex.rgb,mapWeight);

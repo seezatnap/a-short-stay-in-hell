@@ -277,13 +277,16 @@ function floorsign(m:Palette) {
   let cached=''
   return {
     mesh:b.build(m.list),
-    update(floor:string) {
-      if(floor===cached)return
-      cached=floor
+    update(floor:string,location:string) {
+      const code=floor+'/'+location
+      if(code===cached)return
+      cached=code
       rect(ctx,'#d5c4a4',0,0,512,256)
-      label(ctx,'F L O O R',256,46,44,'#8a3927')
-      line(ctx,'#5f3823',2,30,82,482,82)
-      label(ctx,floor,256,164,Math.min(124,734/floor.length),'#2c3027','center',codeFont)
+      label(ctx,'F L O O R',256,37,38,'#8a3927')
+      line(ctx,'#5f3823',2,30,65,482,65)
+      label(ctx,floor,256,128,Math.min(108,734/floor.length),'#2c3027','center',codeFont)
+      line(ctx,'#5f3823',2,30,192,482,192)
+      label(ctx,'STATION '+location,256,222,30,'#56412b','center',codeFont)
       for(const x of [18,494])for(const y of [18,238]) circle(ctx,'#635b47',x,y,6)
       grain(ctx,512,256,.28)
       tex.needsUpdate=true
@@ -375,7 +378,7 @@ export class Station extends T.Group {
     this.below.visible=p.flight===-1 || (p.x<-2 && d<9)
     if (d<33) {
       this.clock.set(minutes)
-      this.plate.update(p.floor.label+' · '+p.floor.side)
+      this.plate.update(p.floor.label+' · '+p.floor.side,p.stationLabel)
       this.stairs.update(p.floor,p.flight)
     }
   }

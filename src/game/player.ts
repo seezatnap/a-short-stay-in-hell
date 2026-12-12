@@ -1,7 +1,9 @@
-import { Floor, type Address } from '../books/address.ts'
+import { Aisle, CENTRE, Floor, type Address } from '../books/address.ts'
+import { difference } from '../books/coordinates.ts'
 import { Dive } from './dive.ts'
 import {
-  CEILING, DIVIDER, EYES, FOYER, HALF_STATION, LEVEL, LOOP, RADIUS, RAIL, STAIR_BACK,
+  CEILING, DIVIDER, EYES, FOYER, HALF_STATION, LEVEL, PITCH, RADIUS, RAIL, STAIR_BACK,
+  AISLES_PER_STATION, AISLE_PITCH, RUN, aisleAt, along,
   STAIR_END, STAIR_START, BACK_WALL, clamp, objects, spineAt, station,
   type Fixture
 } from './layout.ts'
@@ -21,6 +23,8 @@ export class Player {
   yaw = .247
   pitch = -.078
   floor = Floor.prime()
+  // The first A-facing aisle after the station at local z = 0.
+  anchor = CENTRE
   dive = new Dive(this)
   flight: Flight = 0
   distance = 0
@@ -31,6 +35,41 @@ export class Player {
 
   get eye() { return this.y + EYES + this.bob }
   get facing() { return direction(this.yaw, this.pitch) }
+  get aisle() { return aisleAt(this.z,this.anchor,this.floor.side) ?? this.anchor }
+  get stationLabel() { return this.anchor.stationLabel }
+
+  get wallZ() {
+    // The central station comes just before aisle 00. That leaves two
+    // aisles before the first station and three after the last one.
+    const edge = this.anchor.endStation
+    if (!edge) return null
+    const runs = (AISLES_PER_STATION + edge) / 2
+    return along(this.floor.side, edge * (HALF_STATION + runs * RUN))
+  }
+
+  /** Move the render origin by whole station pitches. The camera stays
+   * near zero while the exact aisle address advances without a circuit. */
+  rebase() {
+    const count = Math.round(this.z / PITCH)
+    const shift = along(this.floor.side, count * AISLES_PER_STATION)
+    if (count && shift * this.anchor.endStation <= 0) {
+      const next = this.anchor.step(shift)
+      if (next) {
+        this.z -= count * PITCH
+        this.anchor = next
+      } else {
+        // A long simulation step may overshoot several whole stations.
+        const limit = Aisle.outerStation(shift)
+        this.z -= along(this.floor.side, difference(limit,this.anchor).units) * AISLE_PITCH
+        this.anchor = limit
+      }
+    }
+    const wall = this.wallZ
+    if (wall === null) return 0
+    const before = this.z
+    this.z = wall < 0 ? Math.max(this.z,wall+RADIUS) : Math.min(this.z,wall-RADIUS)
+    return before - this.z
+  }
 
   look(dx: number, dy: number) {
     if (this.dive.incapacitated) return
@@ -88,10 +127,10 @@ export class Player {
       if (this.canStand(this.x, this.z + dz)) this.z += dz
       this.climb()
     }
-    const moved = Math.hypot(this.x - x, this.z - z)
+    const path = this.z - z
+    const clipped = this.rebase()
+    const moved = Math.hypot(this.x - x, path - clipped)
     this.distance += moved
-    if (this.z > LOOP / 2) this.z -= LOOP
-    if (this.z < -LOOP / 2) this.z += LOOP
     return moved
   }
 
@@ -113,7 +152,7 @@ export class Player {
     if (p.x > 0 && d.x < -.001) {
       const t = -p.x / d.x
       if (t < 3.65) {
-        const address = spineAt(this.z + d.z * t, p.y + d.y * t, this.floor)
+        const address = spineAt(this.z + d.z * t, p.y + d.y * t, this.floor, this.anchor)
         if (address) return { kind: 'book', address, distance: t }
       }
     }

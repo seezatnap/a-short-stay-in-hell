@@ -1,4 +1,4 @@
-import { EYES, GAP, LEVEL, LOOP, RAIL, SPAN, WIDTH, clamp, mod } from './layout.ts'
+import { EYES, GAP, LEVEL, RAIL, SPAN, WIDTH, clamp } from './layout.ts'
 import { floorDifference } from './distance.ts'
 import type { Player } from './player.ts'
 import type { Session } from './session.ts'
@@ -11,7 +11,6 @@ const VAULT = .58
 const WAKE = 1.85
 const BLACKOUT = 3.65
 export const LANDING_X = WIDTH - 1.36
-const wrap = (z:number) => mod(z + LOOP/2, LOOP) - LOOP/2
 const smooth = (t:number) => {
   t=clamp(t,0,1)
   return t*t*(3-2*t)
@@ -99,7 +98,7 @@ export class Dive {
     const p=this.p
     p.floor=p.floor.opposite()!
     p.x=SPAN-p.x
-    p.z=wrap(-p.z)
+    p.z=-p.z
     p.yaw=(p.yaw+Math.PI)%(2*Math.PI)
   }
 
@@ -150,7 +149,8 @@ export class Dive {
     // Integrate the turn into the wind, including the coast after key-up.
     const k=1-Math.exp(-dt*3.5)
     p.x+=vx*dt+(this.vx-vx)*k/3.5
-    p.z=wrap(p.z+vz*dt+(this.vz-vz)*k/3.5)
+    p.z+=vz*dt+(this.vz-vz)*k/3.5
+    p.rebase()
     this.vx=mix(this.vx,vx,k)
     this.vz=mix(this.vz,vz,k)
     if(this.edge<.39) {
@@ -202,7 +202,8 @@ export class Dive {
       const t=this.age/VAULT
       p.x=mix(this.fromX,WIDTH+1.47,smooth(t))
       p.y=2.64*t*(1-t)
-      p.z=wrap(p.z+this.vz*step)
+      p.z+=this.vz*step
+      p.rebase()
       p.pitch=mix(p.pitch,-.94,1-Math.exp(-step*3.7))
       if(this.age<VAULT)return
       this.phase='falling'

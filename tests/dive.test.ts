@@ -1,9 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { Floor } from '../src/books/address.ts'
+import { Aisle, Floor } from '../src/books/address.ts'
 import { descent, TERMINAL } from '../src/game/dive.ts'
 import { DAWN, DAY, Session } from '../src/game/session.ts'
-import { EYES, GAP, LEVEL, LOOP, RAIL, WIDTH } from '../src/game/layout.ts'
+import { EYES, GAP, LEVEL, PITCH, RAIL, WIDTH } from '../src/game/layout.ts'
 import { place } from './position.ts'
 
 function launch(minutes=DAWN,side:'A'|'B'='A') {
@@ -70,7 +70,7 @@ test('gravity, steering and chronological elapsed time are independent of frame 
   assert(!d.grab(.05))
   a.player.look(-Math.PI/2,0)
   d.update(a,650,1,0)
-  assert(Math.abs(a.player.z)<=LOOP/2)
+  assert(Math.abs(a.player.z)<=PITCH/2)
   d.update(a,6,0,1)
   assert(d.canGrab && d.opposite && a.player.x<WIDTH+GAP)
 })
@@ -127,7 +127,7 @@ test('a catch on either balcony lands on the side, fades out, and heals exactly 
 test('a missed grab wakes in free fall at dawn with the exact overnight drop counted once',()=>{
   for(const minutes of [0,73,359.8,DAWN,720,1320,1439.95,1439.999])for(const far of [true,false]) {
     const s=launch(minutes),p=s.player,d=p.dive
-    const held={floor:p.floor,aisle:33,shelf:47,slot:84}
+    const held={floor:p.floor,aisle:Aisle.at(33),shelf:47,slot:84}
     s.held=held
     s.discarded.push({...held,slot:2})
     s.guideTo({address:{...held,slot:32}})

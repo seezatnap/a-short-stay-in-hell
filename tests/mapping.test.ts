@@ -1,9 +1,10 @@
 import { test } from 'node:test'
+import { SHARED, VERTICAL } from '../src/books/coordinates.ts'
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { permute, generate, locate } from '../src/books/mapping.ts'
 import { N, PAGES, FLOOR_BYTES, split, join, encodePosition, decodePosition, paddedBook, pageText } from '../src/books/format.ts'
-import { Floor, addressFrom, addressLabel, locationCode, parseIndex, position, same } from '../src/books/address.ts'
+import { Aisle, Floor, addressFrom, addressLabel, locationCode, parseIndex, position, same } from '../src/books/address.ts'
 
 const sha = (data: Uint8Array) => createHash('sha256').update(data).digest('hex')
 const at = (n: number) => {
@@ -82,7 +83,7 @@ test('coordinate carries and file round trips', () => {
     assert(floor.step(1).step(-1).equals(floor))
   }
   assert(Floor.decimal(0).step(-1).bottom)
-  const top = Floor.fromDigits(new Uint8Array(FLOOR_BYTES).fill(94))
+  const top = addressFrom(new Uint8Array(N).fill(94)).floor
   assert(top.step(1).top)
   assert(top.step(-1).step(1).equals(top))
 })
@@ -96,7 +97,7 @@ test('base-36 physical addresses match both galleries and round-trip without cha
   for (const side of ['A','B'] as const) {
     const floor = Floor.parse(' prime−9im7r ', side)
     assert(floor.equals(Floor.prime(-15985143,side)))
-    const place = {floor,aisle:10,shelf:35,slot:94}
+    const place = {floor,aisle:Aisle.at(10),shelf:35,slot:94}
     assert.equal(addressLabel(place), 'Floor PRIME-9IM7R · Side '+side+' · Aisle 0A · Shelf 0Z · Slot 2M')
     assert(same(place,addressFrom(decodePosition(encodePosition(position(place))))))
     assert.equal(Floor.prime(35,side).step(1).label,'PRIME+10')
@@ -123,10 +124,11 @@ test('a distant level shows its true final six base-36 digits on both sides', ()
     assert.throws(()=>Floor.parse(label))
   }
   // A full HELL/1 floor with implicit leading 47s, crossing ZZZZZZ → 000000.
-  const bytes = new Uint8Array(FLOOR_BYTES).fill(47)
-  bytes[6] = 17
+  const bytes = new Uint8Array(SHARED+VERTICAL.low).fill(47)
+  bytes.fill(2,0,SHARED)
+  bytes[6] = 1
   const modulus = 2n * 36n ** 6n
-  const prefix = bytes.subarray(0,-5).reduce((n,d)=>(n*95n+BigInt(d))%modulus,0n)
+  const prefix = bytes.subarray(0,-5).reduce((n,d,i)=>(n*(i<SHARED?5n:95n)+BigInt(d))%modulus,0n)
   let low = (modulus-1n - prefix * 95n**5n % modulus)
   for (let i=bytes.length-1;i>=bytes.length-5;i--) {
     bytes[i]=Number(low%95n)
@@ -152,7 +154,7 @@ test('paired PRIME offsets preserve the original file format, including carries 
     const floor = Floor.prime(delta,side)
     assert(Floor.parse(floor.label,side).equals(floor))
     assert.equal(floor.side,side)
-    const a = {floor, aisle:94, shelf:0, slot:17}
+    const a = {floor, aisle:Aisle.at(-1), shelf:0, slot:17}
     const bytes = position(a)
     assert(bytes.subarray(0,FLOOR_BYTES-9).every(v=>v===47))
     const low = bytes.subarray(FLOOR_BYTES-9,FLOOR_BYTES).reduce((n,d)=>n*95n+BigInt(d),0n)
@@ -181,7 +183,7 @@ test('A and B partition old HELL/1 floor ordinals, including the one unpaired to
     assert.equal(other.compareLevel(a.floor),0)
     assert.deepEqual(position({...a,floor:other}),at((ordinal+(ordinal%2?-1:1))*95**3+75))
   }
-  const top=Floor.fromDigits(new Uint8Array(FLOOR_BYTES).fill(94))
+  const top=addressFrom(new Uint8Array(N).fill(94)).floor
   assert.equal(top.side,'B')
   assert.equal(top.opposite(),null)
   const lastA=top.step(-1).opposite()!
