@@ -1,0 +1,124 @@
+import { place, faceBook } from './position.ts'
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { Floor, type Address } from '../src/books/address.ts'
+import { FLOOR_BYTES } from '../src/books/format.ts'
+import { LEVEL, LOOP, spineLocation } from '../src/game/layout.ts'
+import { LIGHT_YEAR, distanceTo, floorDifference } from '../src/game/distance.ts'
+import { nearestBooks } from '../src/game/nearby.ts'
+import { Session } from '../src/game/session.ts'
+
+test('light-year exponents on ordinary, adjacent enormous and extreme floors',()=>{
+  const p=new Session().player
+  const a={floor:Floor.decimal(41),aisle:12,shelf:61,slot:0}
+  const loc=spineLocation(a,p.z)
+  const expected=Math.hypot(p.x,loc.z-p.z,40*LEVEL+loc.y-p.eye)
+  assert.equal(distanceTo(p,a).metres,expected)
+  assert.equal(distanceTo(p,a).exponent,Math.log10(expected/LIGHT_YEAR))
+  const huge=new Uint8Array(FLOOR_BYTES)
+  huge[0]=1
+  const high=Floor.fromDigits(huge)
+  const low=high.step(-1)
+  assert.equal(floorDifference(high,low).levels,1)
+  assert.equal(floorDifference(low,high).levels,-1)
+  const top=Floor.fromDigits(new Uint8Array(FLOOR_BYTES).fill(94))
+  p.floor=Floor.decimal(0)
+  const result=distanceTo(p,{...a,floor:top})
+  assert.equal(result.sign,1)
+  assert(Math.abs(result.exponent-(FLOOR_BYTES*Math.log10(95)+Math.log10(LEVEL/LIGHT_YEAR)))<1e-8)
+})
+
+test('outward scan includes all nearer spines even across levels, station gaps and circuit boundaries',()=>{
+  const p=new Session().player
+  for(const [x,z,floor,y] of [[1.36,24.26,1,0],[.35,0,0,0],[-9.99,-6.03,1,-3.8],[3,LOOP/2,5,0],[.76,-25.89,12,3.83]]) {
+    place(p,x,z,Floor.decimal(floor))
+    p.y=y
+    const radius=10.9
+    const brute:string[]=[], actual:string[]=[]
+    const key=(a:Address)=>[a.floor.label,a.aisle,a.shelf,a.slot].join('/')
+    for(let n=Math.max(0,floor-5);n<=floor+5;n++) {
+      const f=Floor.decimal(n)
+      for(let aisle=0;aisle<95;aisle++)for(let shelf=0;shelf<95;shelf++){
+        const mid={floor:f,aisle,shelf,slot:47}
+        if(Math.abs(spineLocation(mid,z).z-p.z)>radius+2)continue
+        for(let slot=0;slot<95;slot++) {
+          const a={...mid,slot}
+          if(distanceTo(p,a).metres<=radius)brute.push(key(a))
+        }
+      }
+    }
+    let last=0
+    for (const entry of nearestBooks(p)) {
+      if(entry.metres>radius)break
+      assert(entry.metres>=last)
+      assert(Math.abs(entry.metres-distanceTo(p,entry.address).metres)<1e-9)
+      actual.push(key(entry.address))
+      last=entry.metres
+    }
+    assert.deepEqual(actual.sort(),brute.sort())
+  }
+})
+
+test('catalogue guidance preserves player position and tracks exactly one spine',()=>{
+  const s=new Session(),p=s.player
+  const pos=[p.x,p.eye,p.z,p.floor,p.yaw,p.pitch]
+  const a={floor:p.floor,aisle:0,shelf:14,slot:26}
+  s.guideTo({address:a})
+  assert.deepEqual([p.x,p.eye,p.z,p.floor,p.yaw,p.pitch],pos)
+  assert.equal(s.waypoint()?.z,spineLocation(a,p.z).z)
+  faceBook(p,{...a,slot:27})
+  const hit=s.hit()
+  assert(hit?.kind==='book'&&hit.address.slot===27)
+  faceBook(p,a)
+  assert.equal(s.action(s.hit()),'Read located book')
+  s.take(a)
+  assert.equal(s.waypoint(),null)
+  s.returnBook()
+  s.guideTo({...s.guide!,address:{...a,floor:Floor.decimal(0)}})
+  place(p,1,-5,p.floor)
+  assert.equal(s.waypoint()?.description,'Stairs down')
+  s.guideTo(null)
+  assert.equal(s.waypoint(),null)
+})
+
+import { N, PAGE_BYTES, pageText, visibleMatch } from '../src/books/format.ts'
+import { validateQuery } from '../src/game/search.ts'
+
+test('literal case, whitespace and matches spanning rendered lines and pages',()=>{
+  assert.doesNotThrow(()=>validateQuery('  HELL  '))
+  for(const q of ['', 'tab\t', '\nx', 'à', 'a'.repeat(N+1)])assert.throws(()=>validateQuery(q))
+  const bytes=new Uint8Array(N)
+  for(let i=0;i<N;i++)bytes[i]=32+i%95
+  for(const [offset,length] of [[0,1],[0,80],[79,3],[80,12],[3197,14],[3200,3200],[N-5,5],[0,N]]){
+    let match=''
+    for(let page=0;page<N/PAGE_BYTES;page++) {
+      const range=visibleMatch(offset,length,page)
+      if(range)match+=pageText(bytes,page).slice(range.start,range.end).replaceAll('\n','')
+    }
+    assert.equal(match,new TextDecoder().decode(bytes.slice(offset,offset+length)))
+  }
+})
+
+test('waypoints can be followed through doorways and repeated flights without doubling back',()=>{
+  for(const [x,z] of [[1.36,24.26],[-8.65,5],[-6.5,-3.03],[-4.53,-5.9],[-3.9,6]]) {
+    const s=new Session(),p=s.player
+    place(p,x,z,p.floor)
+    const a={floor:Floor.decimal(4),aisle:0,shelf:23,slot:31}
+    s.guideTo({address:a})
+    for(let i=0;i<2200;i++) {
+      const wp=s.waypoint()!
+      const dx=wp.x-p.x, dz=wp.z-p.z
+      const d=Math.hypot(dx,dz)
+      if(wp.description==='Located book' && d<2) {
+        p.yaw=Math.atan2(dx,-dz)
+        p.pitch=Math.atan2(wp.y-p.eye,d)
+        if(s.action(s.hit())==='Read located book')break
+      }
+      const step=Math.min(.06,d)/d
+      assert(p.translate(dx*step,dz*step)>1e-6)
+    }
+    const hit=s.hit()
+    assert(hit?.kind==='book')
+    assert.deepEqual(hit.address,a)
+  }
+})

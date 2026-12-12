@@ -1,0 +1,121 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
+import { permute, generate, locate } from '../src/books/mapping.ts'
+import { N, PAGES, FLOOR_BYTES, split, join, encodePosition, decodePosition, paddedBook, pageText } from '../src/books/format.ts'
+import { Floor, addressFrom, position, same } from '../src/books/address.ts'
+
+const sha = (data: Uint8Array) => createHash('sha256').update(data).digest('hex')
+const at = (n: number) => {
+  const a = new Uint8Array(N)
+  for (let i = N - 1; n > 0; i--, n = Math.floor(n / 95)) a[i] = n % 95
+  return a
+}
+
+test('four-digit diagnostic vectors', () => {
+  assert.deepEqual(permute(Uint8Array.of(0, 0, 0, 0)), Uint8Array.of(0x56,0x28,0x30,0x52))
+  assert.deepEqual(permute(Uint8Array.of(0, 1, 2, 94)), Uint8Array.of(0x33,0x36,0x14,0x28))
+})
+
+test('every two-digit input is unique and reversible', () => {
+  const seen = new Set()
+  for (let i = 0; i < 9025; i++) {
+    const input = Uint8Array.of(Math.floor(i / 95), i % 95)
+    const out = permute(input)
+    seen.add(out[0] * 95 + out[1])
+    assert.deepEqual(permute(out, true), input)
+  }
+  assert.equal(seen.size, 9025)
+})
+
+test('full-length known answers and their inverses', () => {
+  for (const [p, hash] of [
+    [at(0), 'bb82fe42534a72d8eadd8661959ff6aa8e66290f410a3d01e05c0e185e461c3f'],
+    [at(1), 'b0689549184eea1d531f343d9bfc3b64e1b91326cc95041e549741b893d751dd'],
+    [at(0).fill(94), 'eabb4339865f9f38cd5dba97dbe68f1b07eacd4ab44505aac8777c2350d036b9']
+  ] as const) {
+    const data = generate(p)
+    assert.equal(sha(data), hash)
+    assert.deepEqual(locate(data), p)
+  }
+  const blank = paddedBook('')
+  const p = locate(blank)
+  assert.equal(sha(p), '22650138a07ab41cf2f53ef8967381232d2d869fc25737148e3e810a3f4db534')
+  assert.deepEqual(split(p).slice(1), [54,35,24])
+  assert.deepEqual(generate(p), blank)
+  assert.deepEqual(position(addressFrom(p)), p)
+  const last = blank.slice()
+  last[N-1] = 126
+  const alt = locate(last)
+  assert.notEqual(sha(p), sha(alt))
+  assert.deepEqual(generate(alt), last)
+})
+
+test('every line and character survives page layout', () => {
+  const data = generate(at(123))
+  data[0] = 32
+  data[N-1] = 126
+  const pages = Array.from({length:PAGES}, (_,i) => pageText(data, i))
+  for (const page of pages) {
+    const lines = page.split('\n')
+    assert.equal(lines.length, 40)
+    assert(lines.every(l => l.length === 80))
+  }
+  assert.deepEqual(new TextEncoder().encode(pages.join('').replaceAll('\n', '')), data)
+  assert.equal(pageText(paddedBook(''), PAGES-1).at(-1), ' ')
+  assert.throws(() => pageText(data, 410))
+})
+
+test('coordinate carries and file round trips', () => {
+  for (const [n, tail] of [[94,[0,0,0,94]], [95,[0,0,1,0]], [9024,[0,0,94,94]], [9025,[0,1,0,0]], [857374,[0,94,94,94]], [857375,[1,0,0,0]]] as const) {
+    const p = at(n)
+    const [floor, ...location] = split(p)
+    assert.deepEqual([floor.at(-1), ...location], tail)
+    assert.deepEqual(join(floor, ...location), p)
+    assert.deepEqual(decodePosition(encodePosition(p)), p)
+    assert.deepEqual(position(addressFrom(p)), p)
+    assert(same(addressFrom(p),addressFrom(p)))
+  }
+  for (const n of [0,1,94,95,9024,9025,857374,857375,999999999999998]) {
+    const floor = Floor.decimal(n)
+    assert(floor.step(1).equals(Floor.decimal(n+1)))
+    assert(floor.step(1).step(-1).equals(floor))
+  }
+  assert(Floor.decimal(0).step(-1).bottom)
+  const top = Floor.fromDigits(new Uint8Array(FLOOR_BYTES).fill(94))
+  assert(top.step(1).top)
+  assert(top.step(-1).step(1).equals(top))
+})
+
+test('malformed lengths, alphabets, headers, and indices are rejected', () => {
+  for (const n of [N-1,N+1]) {
+    assert.throws(() => generate(new Uint8Array(n)))
+    assert.throws(() => locate(new Uint8Array(n).fill(32)))
+  }
+  for (const value of [10, 127]) {
+    const data = paddedBook('a  ')
+    data[N-1] = value
+    assert.throws(() => locate(data))
+  }
+  const pos = at(0)
+  const file = encodePosition(pos)
+  assert.throws(() => decodePosition(file.slice(1)))
+  assert.throws(() => decodePosition(new Uint8Array(file.length+1)))
+  file[5]++
+  assert.throws(() => decodePosition(file))
+  file[5]--
+  file[file.length-1] = 95
+  assert.throws(() => decodePosition(file))
+  pos[92] = 95
+  assert.throws(() => split(pos))
+  assert.throws(() => generate(pos))
+  assert.throws(() => paddedBook('a\nb'))
+  assert.throws(() => paddedBook('é'))
+  assert.throws(() => join(pos,0,0,0))
+  for (const value of [-1,95,1.5,NaN]) {
+    const floor = new Uint8Array(FLOOR_BYTES)
+    assert.throws(() => join(floor, value, 0, 0))
+    assert.throws(() => join(floor, 0, value, 0))
+    assert.throws(() => join(floor, 0, 0, value))
+  }
+})

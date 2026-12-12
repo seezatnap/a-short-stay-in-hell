@@ -1,0 +1,119 @@
+#overlay:empty {display:none}
+#overlay {position:fixed;inset:0;z-index:3;background:rgba(9,13,11,.53);backdrop-filter:blur(6px);overflow:auto;overscroll-behavior:contain}
+#overlay.panels {display:flex;align-items:safe center;justify-content:center;padding:32px 18px;animation:appear .16s ease-out}
+.panel {position:relative;margin:auto;width:min(100%,496px);background:linear-gradient(139deg,#292d28fa,#161916fa);border-radius:13px;border:1px solid #f4eed441;box-shadow:0 26px 96px #08080786,0 0 0 1px #16170d29;padding:36px;font-size:14px;color:var(--ivory)}
+.panel>.icon-button {position:absolute;right:24px;top:24px;background:transparent;width:34px;height:34px;border-color:#fff8e538}
+.panel>.icon-button:hover {background:#fff3d816}
+.panel h2 {font:440 40px/1.1 var(--serif);letter-spacing:-.026em;margin:12px 0 21px}
+.panel h3 {font:470 24px/1.16 var(--serif);letter-spacing:-.01em;margin:0 0 12px}
+.panel .caps {color:var(--gold);font-size:11px;display:block}
+.panel p {font-size:14px;line-height:1.62;color:#d4d2c8}
+.panel .small-note,.panel .help-text {font-size:12.5px;color:var(--dim);line-height:1.6;margin-top:18px}
+.panel .small-note{font-size:12px;margin-top:13px}
+.menu-rows {margin-top:21px;display:grid;border-top:1px solid #fff4c924}
+.menu-row {display:flex;align-items:center;gap:15px;text-align:left;border-bottom:1px solid #fff4c924;padding:15px 0;font:490 15px Inter,sans-serif}
+.menu-row>svg:first-child {color:#e4cfaa}
+.menu-row>svg:last-child {margin-left:auto;color:#ebe7d989}
+.menu-row:hover, .menu-row:hover>svg:last-child {color:var(--gold)}
+.menu-row small {display:block;margin-top:4px;color:var(--dim);font-size:12px;font-weight:400}
+.actions {display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:24px}
+.btn,.text-btn {display:inline-flex;align-items:center;justify-content:center;gap:9px;height:44px;padding:0 18px;font:570 13.5px/1.15 Inter,sans-serif;color:var(--ink);background:#f4e8ce;border-radius:6px;border:1px solid transparent;transition:background .13s;cursor:pointer}
+.actions .btn {flex:1 1 auto}
+.btn:hover {background:#fff8e8}
+.btn.secondary {border-color:#fff5dd45;background:#fff7db08;color:var(--ivory)}
+.btn.secondary:hover {background:#fff7db1b;border-color:#fff5dd78}
+.text-btn {margin-top:16px;padding:0;font-size:13px;background:none;color:var(--dim);height:32px}
+.text-btn:hover {color:var(--ivory)}
+.panel.help,.panel.catalogue {width:min(100%,568px)}
+.control-grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 19px;margin:20px 0 0}
+.control-grid>div {min-height:48px;display:flex;flex-direction:row-reverse;justify-content:space-between;gap:6px;align-items:center;border-bottom:1px solid #fff3d621;font-size:12.3px}
+.control-grid kbd {min-width:21px;height:22px;font-size:11px;border-color:#fff8de5e}
+.touch-note {display:none}
+.slider,.setting-row {display:flex;justify-content:space-between;align-items:center;height:55px;border-bottom:1px solid #fff3d624;gap:14px;font-size:14px}
+.slider input {margin-left:auto;width:32%;accent-color:var(--gold)}
+.slider output {font:12px var(--mono);width:65px;text-align:right;color:#f1dfb7}
+.setting-row select,.book-search input,.book-search textarea {border:1px solid #f8ebca42;border-radius:6px;background:#1619159c;color:var(--ivory);padding:8px 10px;line-height:1.4;min-width:0;font-size:13px}
+.setting-row input {accent-color:var(--gold);width:18px;height:18px}
+.address-grid {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));text-align:center;border:1px solid #fff1cc4a;border-width:1px 0;padding:16px 0 14px;margin:20px 0}
+.address-grid>div+div {border-left:1px solid #fff1cc4a}
+.address-grid strong {display:block;font:500 32px/1 var(--serif);margin-top:10px}
+.address-grid .long {font:13px/32px var(--mono);overflow-wrap:anywhere}
+.fields {display:grid;grid-template-columns:1.4fr repeat(3,1fr);gap:12px}
+.fields label {display:grid;gap:7px;color:#dfd5c1;text-transform:uppercase;font:11px/1.25 var(--mono);letter-spacing:.1em}
+.fields input {width:100%;font:15px var(--mono)}
+.book-search h3{font-size:23px}
+.book-search+.book-search {border-top:1px solid #fff4da40;padding-top:23px;margin-top:23px}
+.book-search .actions {margin-top:13px}
+.book-search p {font-size:13px}
+.book-search textarea {display:block;resize:vertical;font:14px/1.5 var(--mono);margin:12px 0;width:100%;height:76px}
+.file-btn {position:relative;overflow:hidden}
+.file-btn input {opacity:0;position:absolute;inset:0;width:100%;cursor:pointer}
+.file-btn:focus-within {outline:2px solid var(--gold);outline-offset:2px}
+#lookup-message:not(:empty) {margin-top:14px;color:#ffcca0}
+.hours {display:flex;gap:11px;align-items:center;color:#ecd2a2;font:16px var(--mono);margin:15px 0}
+.hours span {margin-left:auto;color:var(--dim);font-size:13px}
+.house-rules {display:grid;list-style:none;padding:0}
+.house-rules li {display:flex;gap:16px;border-top:1px solid #fff6da26;padding:14px 0}
+.house-rules b {color:var(--gold);font:13px var(--mono)}
+.house-rules strong {font-weight:530;font-size:15px}
+.house-rules p {margin-top:4px;font-size:13px;color:var(--dim)}
+.orders {display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:20px}
+.orders .btn {height:60px}
+@media(max-width:580px) {
+  #overlay.panels{padding:14px}
+  .panel{padding:30px 21px 23px}
+  .panel>.icon-button {right:16px;top:19px}
+  .panel h2{font-size:33px}
+  .panel p{font-size:13px}
+  .panel .caps{font-size:9px}
+  .btn {font-size:12.5px;height:40px;padding:0 11px}
+  .address-grid strong{font-size:27px}
+  .address-grid .long{font-size:10px}
+  .control-grid {grid-template-columns:1fr}
+  .control-grid>div{min-height:40px}
+  .slider,.setting-row{font-size:12.5px;gap:5px}
+  .slider output{width:54px}
+  .menu-row{font-size:14px}
+  .fields{gap:7px}
+  .book-search input{padding:8px}
+  .panel .small-note{font-size:11px}
+}
+@media (pointer:coarse) { .touch-note {display:block} }
+.distance-row,.active-route {display:flex;gap:8px 16px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.distance-row strong {font:500 25px/1.25 var(--mono);color:var(--gold)}
+.distance-row sup {font-size:14px}
+.distance-row strong span {font:500 14px Inter,sans-serif;color:var(--ivory)}
+.distance-row small {color:#d4d2c8;font:12px var(--mono)}
+.active-route {margin-bottom:18px;border-bottom:1px solid #fff3d621;padding-bottom:14px}
+.active-route>span {display:flex;align-items:center;gap:9px;color:var(--gold);font-size:13px}
+.active-route .text-btn {margin:0}
+#by-coordinates {border-top:1px solid #fff4da40;padding-top:21px;margin-top:20px}
+.match-type {display:flex;gap:4px;padding:4px;border:1px solid #fff2be24;border-radius:8px;background:#0002;margin:0 0 13px}
+.match-type label {position:relative;flex:1;cursor:pointer}
+.match-type input {position:absolute;opacity:0;pointer-events:none}
+.match-type span {display:flex;align-items:center;justify-content:center;font:500 13px Inter,sans-serif;color:#d3cfc2;min-height:36px;border-radius:5px}
+.match-type input:checked+span {background:#f6e0af26;color:#ffe3ae;box-shadow:0 1px 4px #0002,inset 0 0 0 1px #ffdeaf23}
+.match-type input:focus-visible+span {outline:2px solid var(--gold)}
+.match-type span:hover{color:white}
+#show-route {display:flex;gap:10px;align-items:center;text-align:left;color:var(--gold);font:500 14px Inter,sans-serif}
+#show-route small {display:block;margin-top:5px;color:var(--dim);font:11px var(--mono)}
+#show-route:hover {color:white}
+.match-line {display:flex;align-items:center;gap:9px;color:#f7dfb1;font:13px var(--mono)}
+.search-query {font:14px var(--mono);white-space:pre-wrap;overflow-wrap:anywhere}
+.scan-info {margin:19px 0;display:flex;gap:12px;border-block:1px solid #ffdeb742;padding:18px 0}
+.scan-info>div{flex:1}
+.scan-info strong {font:500 24px var(--mono);display:block;margin-top:5px}
+#known-match{padding:18px 0 0;border-top:1px solid #ffdeb742;margin-top:18px}
+#known-distance {margin-top:11px}
+#known-match p {margin:10px 0 0}
+@media(max-width:490px){.match-type span{font-size:12px}.scan-info strong{font-size:21px}.match-line{font-size:11px}.active-route{gap:0}}
+.panel.catalogue h2 {margin-top:0;margin-bottom:18px}
+@media(max-height:710px) {
+  #overlay.panels{padding-block:12px}
+  .panel.catalogue {padding-block:22px}
+  .panel.catalogue h2{font-size:32px;margin-bottom:12px}
+  #by-coordinates{padding-top:13px;margin-top:15px}
+  .book-search textarea{height:58px;margin:8px 0}
+  .book-search .actions,.book-search .small-note{margin-top:9px}
+  .book-search .btn{height:40px}
+}

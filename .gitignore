@@ -1,0 +1,10 @@
+node_modules/
+dist/
+output/
+.playwright-cli/
+.DS_Store
+*.tsbuildinfo
+.env
+.env.*
+*.pem
+*.key

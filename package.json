@@ -1,0 +1,27 @@
+{
+  "name": "short-stay-in-hell",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "test": "node --experimental-strip-types --test tests/*.test.ts",
+    "test:browser": "npm run build && node --experimental-strip-types tests/browser.mjs"
+  },
+  "devDependencies": {
+    "@types/three": "0.187.0",
+    "playwright": "1.62.1",
+    "typescript": "5.9.3",
+    "vite": "8.4.2"
+  },
+  "dependencies": {
+    "@fontsource-variable/inter": "5.3.2",
+    "@fontsource-variable/newsreader": "5.3.1",
+    "@fontsource/barlow-condensed": "5.3.1",
+    "@fontsource/ibm-plex-mono": "5.3.2",
+    "@noble/hashes": "2.5.0",
+    "three": "0.187.0"
+  }
+}
