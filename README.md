@@ -21,9 +21,17 @@
 
 In the reader, use the left and right arrows, A and D, the wheel or a swipe to turn pages. G selects a page, Home and End go to the first and last pages, V switches the spread, Z zooms and C returns to a highlighted match. Press E or Esc to close. On touchscreens, move with the stick and drag the view to look around.
 
-You start on **PRIME, side A**, at the middle of the library. The stairs lead to **PRIME+1** above and **PRIME-1** below. In the catalogue, choose a side and enter one of these labels or an absolute floor number counting from 00 at the bottom.
+You start on **PRIME, side A**, at the middle of the library. The stairs lead to **PRIME+1** above and **PRIME-1** below.
 
-You can carry one book. Taking another returns the previous one to its shelf. The lights switch on at 6 AM and off at 10 PM. Books thrown into the chasm reappear at dawn. Each side wraps after 19 rest areas. There are five aisles between stations, and each aisle has shelves 00 through 94. The opposing stair lobbies line up across the chasm every 320 metres.
+You can carry one book. Taking another returns the previous one to its shelf. The lights switch on at 6 AM and off at 10 PM. Books thrown into the chasm reappear at dawn. Each side wraps after 19 rest areas. There are five aisles between stations. The opposing stair lobbies line up across the chasm every 320 metres.
+
+## Reading locations
+
+The signs, catalogue and reader use **base 36**. The digits run from 0 to 9 and then A to Z, so `09` is followed by `0A` and `0Z` by `10`. Enter the codes in either case. Clocks, page numbers, distances and counts such as floors fallen stay in decimal.
+
+* **Floors** count from `00` at the bottom. You can also enter an offset from the middle. For example, `PRIME+A` is ten levels up and `PRIME-9IM7R` is 15,985,143 levels down. An absolute code starting with the word PRIME has a leading zero to distinguish it from the middle floor.
+* **Stations** run from `00` to `0I`. **Aisles, shelves and slots** each run from `00` to `2M`. For example, shelf 29 and slot 47 in older decimal notes are now marked `0T` and `1B`.
+* **Distant locations** show an ellipsis and the last six base-36 digits of the floor. Save the full location as a `.hell` file to find the same book again.
 
 ## Crossing the chasm
 
@@ -38,7 +46,7 @@ While flying, one real second advances the library clock by one second. The fall
 
 Each HELL/1 address generates a reproducible volume of 410 pages, with 40 lines of 80 printable ASCII characters per page. The browser computes text and addresses locally. Save the complete text as a `.txt` file or the full address as a `.hell` file.
 
-**How the sides work.** Each physical level L pairs the original HELL/1 floor numbers 2L on side B and 2L + 1 on side A. Both galleries have all 95 aisles, each with 95 shelves of 95 books. The count of original floor numbers is odd, so the highest level has only side B. Every original address occurs once. The file format and book permutation are unchanged, so older `.hell` files still open the identical volume. For a handwritten absolute floor number from the one-sided layout, divide by two and round down. Choose B for an even original number or A for an odd one.
+**How the sides work.** Each physical level L pairs the original HELL/1 floor numbers 2L on side B and 2L + 1 on side A. Both galleries have all 95 aisles, each with 95 shelves of 95 books. The count of original floor numbers is odd, so the highest level has only side B. Every original address occurs once. The file format and book permutation are unchanged, so older `.hell` files still open the identical volume. For a handwritten absolute floor number from the one-sided layout, divide by two, round down and convert the result to base 36. Choose B for an even original number or A for an odd one.
 
 * **Text match** searches books in order of straight-line distance to their spines. Case and spaces matter. A match can span printed lines or pages. Try `HEL` from the starting position. Long phrases can take impractically long to locate this way. The separately labelled verified match provides a book containing the text without claiming it is nearest.
 * **Exact book match** inverts one complete volume. Short input is padded on the right with spaces.

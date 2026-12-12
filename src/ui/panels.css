@@ -36,13 +36,13 @@
 .setting-row input {accent-color:var(--gold);width:18px;height:18px}
 .address-grid {display:grid;grid-template-columns:minmax(0,1.65fr) .8fr repeat(3,minmax(0,1fr));text-align:center;border:1px solid #fff1cc4a;border-width:1px 0;padding:16px 0 14px;margin:20px 0}
 .address-grid>div+div {border-left:1px solid #fff1cc4a}
-.address-grid strong {display:block;font:500 32px/1 var(--serif);margin-top:10px}
+.address-grid strong {display:block;font:400 28px/32px var(--mono);margin-top:8px}
 .address-grid .long {font:13px/32px var(--mono);overflow-wrap:anywhere}
 .address-grid>div:first-child strong:not(.long) {font-size:clamp(15px,4.1vw,24px);line-height:32px}
 .fields {display:grid;grid-template-columns:1.8fr .86fr repeat(3,minmax(0,1fr));gap:10px}
 .fields label {min-width:0}
 .fields label {display:grid;gap:7px;color:#dfd5c1;text-transform:uppercase;font:11px/1.25 var(--mono);letter-spacing:.1em}
-.fields input,.fields select {width:100%;min-width:0;font:15px var(--mono);padding-inline:9px}
+.fields input,.fields select {width:100%;min-width:0;font:15px var(--mono);padding-inline:9px;text-transform:uppercase}
 .book-search h3{font-size:23px}
 .book-search+.book-search {border-top:1px solid #fff4da40;padding-top:23px;margin-top:23px}
 .book-search .actions {margin-top:13px}

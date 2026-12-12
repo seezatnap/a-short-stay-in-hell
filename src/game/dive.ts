@@ -1,4 +1,5 @@
 import { EYES, GAP, LEVEL, LOOP, RAIL, SPAN, WIDTH, clamp, mod } from './layout.ts'
+import { floorDifference } from './distance.ts'
 import type { Player } from './player.ts'
 import type { Session } from './session.ts'
 
@@ -133,7 +134,7 @@ export class Dive {
     const drop=next-this.floors
     if(drop && !p.floor.bottom) {
       const floor=p.floor.step(-drop)
-      this.floors+=floor.bottom?Number(p.floor.label):drop
+      this.floors+=floor.bottom?Math.round(floorDifference(p.floor,floor).levels):drop
       p.floor=floor
     }
     this.metres=metres

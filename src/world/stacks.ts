@@ -1,9 +1,9 @@
 import * as T from 'three'
-import { type Address, type Floor, same, two } from '../books/address.ts'
+import { type Address, type Floor, same, locationCode } from '../books/address.ts'
 import { BASE_Y, BAY, BOARD, BOOK_HEIGHT, CASE_HEIGHT, ROW, SLOT, aisleAt, bayIndex, bayStart, isCase, mod, spineLocation } from '../game/layout.ts'
 import { type Palette } from './materials.ts'
 import { MeshWriter, type Materials } from './mesh.ts'
-import { canvas, circle, gradient, label, line, rect, rowBooks, texture, type Draw } from './paint.ts'
+import { canvas, circle, codeFont, gradient, label, line, rect, rowBooks, texture, type Draw } from './paint.ts'
 
 /** A fixed-capacity row of translated copies with one matrix upload per update. */
 export class Instances extends T.Group {
@@ -39,7 +39,7 @@ const labels:Draw = (c,w,h) => {
       circle(c,'#825e36',a,y+s/2,4)
       line(c,'#503527',1,a-3,y+s/2-1,a+3,y+s/2+1)
     }
-    label(c,two(i),x+w/10,y+s/2+2,44,'#251d17')
+    label(c,locationCode(i),x+w/10,y+s/2+1,44,'#251d17','center',codeFont)
   }
 }
 
@@ -52,7 +52,7 @@ const aisleLabels:Draw = (c,w,h) => {
     rect(c,'#283c35',x+7,y+7,a-14,b-14)
     label(c,'AISLE',x+82,y+b*.5,43,'#f3e8cb')
     line(c,'#b8ad8d',1.4,x+143,y+19,x+143,y+b-19)
-    label(c,two(i),x+194,y+b*.5,54,'#fff1cc')
+    label(c,locationCode(i),x+194,y+b*.5,52,'#fff1cc','center',codeFont)
     for(const pos of [x+17,x+a-17]) {
       circle(c,'#23251f',pos,y+b/2+1,4)
       circle(c,'#a1967d',pos,y+b/2,3)

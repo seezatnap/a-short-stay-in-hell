@@ -1,7 +1,7 @@
 import { TextSearch, type CatalogueResult } from '../game/search.ts'
 import { distanceTo, exponentLabel, metric } from '../game/distance.ts'
-import { Floor, addressFrom, addressLabel, position, two, same, type Address, type Library } from '../books/address.ts'
-import { decodePosition, encodePosition, index, N, COLUMNS, PAGE_BYTES, paddedBook } from '../books/format.ts'
+import { Floor, FLOOR_TAIL, addressFrom, addressLabel, locationCode, parseIndex, position, two, same, type Address, type Library } from '../books/address.ts'
+import { decodePosition, encodePosition, BASE, N, COLUMNS, PAGE_BYTES, paddedBook } from '../books/format.ts'
 import { requests, type Session, timeLabel } from '../game/session.ts'
 import { aisleAt } from '../game/layout.ts'
 import { rules } from '../world/signs.ts'
@@ -38,7 +38,7 @@ function choice(id:string,label:string,value:string|number,options:[string|numbe
 }
 
 function addressGrid(a:Address) {
-  return `<div class="address-grid">${[['Floor',a.floor.label],['Side',a.floor.side],['Aisle',two(a.aisle)],['Shelf',two(a.shelf)],['Slot',two(a.slot)]].map(([k,v])=>`<div>${caps(k)}<strong class="${v.length>5?'long':''}">${v}</strong></div>`).join('')}</div>`
+  return `<div class="address-grid">${[['Floor',a.floor.label],['Side',a.floor.side],['Aisle',locationCode(a.aisle)],['Shelf',locationCode(a.shelf)],['Slot',locationCode(a.slot)]].map(([k,v])=>`<div>${caps(k)}<strong class="${v.length>5?'long':''}">${v}</strong></div>`).join('')}</div>`
 }
 
 function distanceRow(s:Session,a:Address) {
@@ -78,9 +78,9 @@ function catalogue(s:Session) {
       <div class="fields">
         <label>Floor<input aria-label="Floor" aria-describedby="floor-hint" name="floor" type="text" autocapitalize="characters" spellcheck="false" autocomplete="off" maxlength="22" value="${floor}" placeholder="${p.floor.label}" ${floor?'required':''}></label>
         <label>Side<select name="side">${['A','B'].map(side=>`<option ${side===p.floor.side?'selected':''}>${side}</option>`).join('')}</select></label>
-        ${(['aisle','shelf','slot'] as const).map((name,i)=>`<label>${name}<input name="${name}" type="number" min="0" max="94" required value="${a?.[name]??(i===0?aisleAt(p.z):0)}"></label>`).join('')}
+        ${(['aisle','shelf','slot'] as const).map((name,i)=>`<label>${name}<input name="${name}" type="text" aria-describedby="floor-hint" autocapitalize="characters" spellcheck="false" autocomplete="off" required value="${locationCode(a?.[name]??(i===0?aisleAt(p.z):0))}"></label>`).join('')}
       </div>
-      <p id="floor-hint" class="small-note">PRIME is the middle floor. Use PRIME+1 above or PRIME-1 below. Numbers alone count from the bottom floor, 00.</p>
+      <p id="floor-hint" class="small-note">Locations use base 36 (0–9, A–Z). Aisle, shelf and slot run from 00 to ${locationCode(BASE-1)}. Count from floor 00 or use an offset from the middle, such as PRIME+A or PRIME-1.</p>
       <div class="actions"><button class="btn secondary" type="submit">${icon('pin',17)} Find book</button></div>
     </form>`
 }
@@ -105,7 +105,7 @@ function resultPanel(s:Session,r:CatalogueResult) {
     ${distanceRow(s,a)}
     ${a.floor.side!==s.player.floor.side?`<p class="small-note">Across the chasm. Jump at the rail and steer to the far balcony. A grab has a ${catchPercent} chance of success. You’ll need the stairs to regain lost height.</p>`:''}
     ${note?`<p class="small-note">${note}</p>`:''}
-    ${a.floor.long?'<p class="small-note">Only the last three base-95 digits of the floor are shown. Save the location for the full address.</p>':''}
+    ${a.floor.long?`<p class="small-note">Showing the last ${FLOOR_TAIL} base-36 digits of the floor. Save the location for the full address.</p>`:''}
     <div class="actions">${following?btn('stop-guide','Hide guide','close'):btn('guide-result','Guide me','guide')}${btn('save-result','Save location','download','btn secondary')}</div>
     ${btn('catalogue','Back to catalogue','left','text-btn')}`
 }
@@ -236,7 +236,7 @@ export class Panels {
         const here=this.s.player.floor
         const floor=f===''&&here.long ? (here.side===side?here:here.opposite()) : Floor.parse(f,side)
         if(!floor)throw new Error('Only side B exists on the highest floor.')
-        const get=(name:string)=>index(Number(fields.get(name)))
+        const get=(name:string)=>parseIndex(String(fields.get(name)))
         this.result={kind:'location',address:{floor,aisle:get('aisle'),shelf:get('shelf'),slot:get('slot')}}
         this.open('result')
       }catch(error) {message.textContent=(error as Error).message}

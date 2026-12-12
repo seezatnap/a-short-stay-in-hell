@@ -2,6 +2,42 @@ import { BASE, FLOOR_BYTES, join, split } from './format.ts'
 
 export const two = (n: number) => String(n).padStart(2, '0')
 
+// Only the human-readable address changes radix. HELL/1 digits stay in base 95.
+const CODE_BASE = 36
+export const locationCode = (n: number | bigint, width = 2) =>
+  n.toString(CODE_BASE).toUpperCase().padStart(width, '0')
+
+export function parseIndex(value: string) {
+  const s = value.trim()
+  const n = /^[0-9a-z]{1,2}$/i.test(s) ? parseInt(s, CODE_BASE) : NaN
+  if (Number.isNaN(n) || n >= BASE) throw new RangeError('Use base-36 codes from 00 to ' + locationCode(BASE - 1) + ' for aisle, shelf and slot.')
+  return n
+}
+
+export const FLOOR_TAIL = 6
+const PAIR_MODULUS = 2 * CODE_BASE ** FLOOR_TAIL
+const TRIPLET_BASE = BASE ** 3
+
+/** The remainder of 2L + side gives both the gallery bit and the final
+ * base-36 digits of level L. Each group of three keeps the intermediate
+ * value below 2 × 36^6 × 95^3, safely within exact integer precision. */
+function ordinalRemainder(bytes: Uint8Array, padding: number) {
+  let r = 0
+  if (padding) {
+    for (let i = bytes.length; i < FLOOR_BYTES; i++) r = (r * BASE + padding) % PAIR_MODULUS
+  }
+  let i = 0
+  for (; i + 2 < bytes.length; i += 3) {
+    const group = (bytes[i] * BASE + bytes[i + 1]) * BASE + bytes[i + 2]
+    const v = r * TRIPLET_BASE + group
+    // Avoid a floating-point remainder call for every three bytes. The
+    // quotient stays below 95^3 and the product below 2^52.
+    r = v - Math.floor(v / PAIR_MODULUS) * PAIR_MODULUS
+  }
+  for (; i < bytes.length; i++) r = (r * BASE + bytes[i]) % PAIR_MODULUS
+  return r
+}
+
 // In base 95 the midpoint (95^FLOOR_BYTES - 1) / 2 is all 47s.
 const PRIME_DIGIT = (BASE - 1) / 2
 const SHORT_DIGITS = 8 // Even 95^8 - 1 fits exactly in a JS integer.
@@ -28,34 +64,30 @@ export class Floor {
     const digits = this.digits = bytes.slice(start)
     // HELL/1 keeps every original byte. Physical level L holds raw floors
     // 2L (B) and 2L+1 (A), so the all-47s PRIME address stays on side A.
-    // 95 is odd, hence parity is just the parity of the digit sum.
-    let sum = (FLOOR_BYTES - digits.length) * padding
-    for (const d of digits) sum += d
-    this.side = sum % 2 ? 'A' : 'B'
     const last = BASE - 1
     this.top = digits.length === FLOOR_BYTES && digits.at(-1)! >= last - 1 &&
       digits.subarray(0,-1).every(v => v === last)
     if (digits.length <= SHORT_DIGITS + 1) {
-      // Only the short suffix needs integer conversion. PRIME is odd, so
-      // the offset of a B address is one less than twice its level offset.
+      // Relative to side B at either origin, the low bit identifies the
+      // side and an arithmetic shift gives the signed physical level.
       const offset = digits.reduce((n, d) => n * RADIX + BigInt(d - padding), 0n)
-      const n = padding === PRIME_DIGIT ? (offset + BigInt(this.side === 'B')) / 2n : offset / 2n
+      const ordinal = padding === PRIME_DIGIT ? offset + 1n : offset
+      const n = ordinal >> 1n
       if (padding === PRIME_DIGIT ? n >= -PRIME_LIMIT && n <= PRIME_LIMIT : n < SHORT_LIMIT) {
-        this.label = padding === PRIME_DIGIT
-          ? n === 0n ? 'PRIME' : 'PRIME' + (n > 0n ? '+' : '') + n
-          : String(n).padStart(2, '0')
+        this.side = ordinal & 1n ? 'A' : 'B'
+        if (padding === PRIME_DIGIT) {
+          this.label = n === 0n ? 'PRIME' : 'PRIME' + (n > 0n ? '+' : '') + locationCode(n, 1)
+        } else {
+          // PRIME is itself a valid base-36 number. Escape that absolute prefix.
+          const code = locationCode(n)
+          this.label = code.startsWith('PRIME') ? '0' + code : code
+        }
         return
       }
     }
-    const tail = digits.slice(-3)
-    // Long division by two only needs the preceding digits' parity.
-    let carry = (sum - tail[0] - tail[1] - tail[2]) % 2
-    for (let i = 0; i < 3; i++) {
-      const v = carry * BASE + tail[i]
-      tail[i] = Math.floor(v / 2)
-      carry = v % 2
-    }
-    this.label = '…' + Array.from(tail, two).join('·')
+    const tail = ordinalRemainder(bytes, padding)
+    this.side = tail % 2 ? 'A' : 'B'
+    this.label = '…' + locationCode(Math.floor(tail / 2), FLOOR_TAIL)
   }
 
   static fromDigits(bytes: Uint8Array) {
@@ -69,9 +101,12 @@ export class Floor {
 
   static parse(value: string, side: Side = 'A') {
     const s = value.trim().replace('−', '-')
-    const match = /^PRIME([+-]\d{1,16})?$/i.exec(s)
-    if (match) return Floor.prime(Number(match[1] ?? 0),side)
-    return Floor.decimal(s,side)
+    const match = /^PRIME([+-][0-9a-z]{1,11})?$/i.exec(s)
+    if (match) return Floor.prime(parseInt(match[1] ?? '0', CODE_BASE), side)
+    if (/^PRIME/i.test(s) || !/^[0-9a-z]{1,11}$/i.test(s)) {
+      throw new RangeError('Enter PRIME, an offset such as PRIME-1A, or a base-36 floor code. Load a .hell file for longer addresses.')
+    }
+    return Floor.decimal(parseInt(s, CODE_BASE), side)
   }
 
   static decimal(s: string | number, side: Side = 'A') {
@@ -171,7 +206,7 @@ export function same(a: Address, b: Address) {
 }
 
 export function addressLabel(a: Address) {
-  return `Floor ${a.floor.label} · Side ${a.floor.side} · Aisle ${two(a.aisle)} · Shelf ${two(a.shelf)} · Slot ${two(a.slot)}`
+  return `Floor ${a.floor.label} · Side ${a.floor.side} · Aisle ${locationCode(a.aisle)} · Shelf ${locationCode(a.shelf)} · Slot ${locationCode(a.slot)}`
 }
 
 /** One worker per game. Cache the most recently used books so page turns and reopens are instant. */

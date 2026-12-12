@@ -10,7 +10,7 @@ import { Rooms } from './rooms.ts'
 import { Water } from './water.ts'
 import { MealTray } from './props.ts'
 import { Stairwell } from './stairs.ts'
-import { canvas, circle, grain, label, line, random, rect, texture } from './paint.ts'
+import { canvas, circle, codeFont, grain, label, line, random, rect, texture } from './paint.ts'
 
 const front = FOYER
 const x0 = STAIR_START
@@ -283,7 +283,7 @@ function floorsign(m:Palette) {
       rect(ctx,'#d5c4a4',0,0,512,256)
       label(ctx,'F L O O R',256,46,44,'#8a3927')
       line(ctx,'#5f3823',2,30,82,482,82)
-      label(ctx,floor,256,164,Math.min(148,734/floor.length),'#2c3027')
+      label(ctx,floor,256,164,Math.min(124,734/floor.length),'#2c3027','center',codeFont)
       for(const x of [18,494])for(const y of [18,238]) circle(ctx,'#635b47',x,y,6)
       grain(ctx,512,256,.28)
       tex.needsUpdate=true

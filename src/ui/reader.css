@@ -7,6 +7,7 @@
 .read-address>svg {color:var(--gold)}
 .read-address .caps {font-size:11px;color:#e4d8c3;letter-spacing:.13em}
 .read-address h2 {font:450 25px/.97 var(--serif);margin:6px 0 0}
+.read-address h2 span {font:400 .85em/1 var(--mono)}
 .read-address h2 i {font-style:normal;margin:0 3px;color:var(--gold)}
 .reader-actions,.read-tools {gap:10px}
 .reader-actions .take {padding:0 17px;height:40px;font-size:13px;border-radius:22px}

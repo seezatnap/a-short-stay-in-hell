@@ -95,3 +95,9 @@ Implement in high detail in three.js. should be playable at high speed. you shou
 
 ## Rail odds
 - Raised the success probability on both sides to 1 in 4. The rail prompt, cross-chasm catalogue note and help now share the game's live percentage. All seven flight tests passed, including rolls on either side of 0.25 and an exact count of 25 successes across 100 uniformly spaced rolls.
+
+## Base-36 locations
+- Floor plates, aisle signs, shelf labels, HUD, catalogue, reader, guide and filenames now share uppercase base-36 codes. PRIME-15985143 becomes PRIME-9IM7R. Both cases work for typing. The 95 valid aisle, shelf and slot labels run from 00 to 2M. A dotted zero distinguishes 0O from 00. Clocks, page numbers, distances and counts stay in decimal.
+- Kept the original HELL/1 bytes and mapping. An absolute code starting with PRIME gets a leading zero. Long results show the last six correct base-36 digits of the physical floor. The remainder calculation takes three bytes per step and also determines the side. Removed the last use of a floor label for fall physics.
+- Tested 100,000 absolute and relative labels independently. Checked full-length suffixes against BigInt, including the ZZZZZZ to 000000 rollover on both sides. Three sample full addresses took about 8–10 ms each to decode locally after tuning. All 33 unit tests passed.
+- Chromium and WebKit covered input validation, reimporting locations, all 410 pages, grabs above and below the 25% threshold, repeated midair recovery, touch controls, and climbing from the opposite lobby after a long fall. Inspected the floor-plate, shelf-code, exact match and touch-air-wake screenshots. The game skill client also confirmed the starting scene, 6 AM flight recovery and updated odds.

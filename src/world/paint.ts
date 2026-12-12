@@ -47,6 +47,9 @@ export function circle(ctx:Pen, color:string, x:number, y:number, r:number) {
   ctx.fill()
 }
 
+// The same marked zero and barred I as the HUD keep 0O and 1I distinct.
+export const codeFont = 'bold @px "IBM Plex Mono", monospace'
+
 export function label(ctx: Pen, text: string, x: number, y: number, size: number, color: string,
   align: CanvasTextAlign = 'center', font = '600 @px "Barlow Condensed", sans-serif') {
   ctx.fillStyle = color

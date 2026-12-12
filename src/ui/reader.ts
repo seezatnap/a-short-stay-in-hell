@@ -1,5 +1,5 @@
 import { PAGES, PAGE_BYTES, encodePosition, pageText, visibleMatch } from '../books/format.ts'
-import { position, same, two, type Address, type Library } from '../books/address.ts'
+import { position, same, locationCode, type Address, type Library } from '../books/address.ts'
 import type { Session } from '../game/session.ts'
 import { el, fill, icon, iconButton } from './icons.ts'
 import './reader.css'
@@ -14,7 +14,7 @@ export function download(name:string, data:Uint8Array) {
 }
 
 export function volumeName(a:Address) {
-  return ['volume',a.floor.label.replaceAll('·','-'),a.floor.side,a.aisle,a.shelf,a.slot].join('-')
+  return ['volume',a.floor.label,a.floor.side,locationCode(a.aisle),locationCode(a.shelf),locationCode(a.slot)].join('-')
 }
 
 export class Reader {
@@ -58,8 +58,8 @@ export class Reader {
         <div class="reader-bar">
           <div class="read-address">
             ${icon('book',29)}
-            <div><span class="caps">Floor ${a.floor.label} · Side ${a.floor.side} · Aisle ${two(a.aisle)}</span>
-            <h2>Shelf ${two(a.shelf)} <i>·</i> Slot ${two(a.slot)}</h2></div>
+            <div><span class="caps">Floor ${a.floor.label} · Side ${a.floor.side} · Aisle ${locationCode(a.aisle)}</span>
+            <h2>Shelf <span>${locationCode(a.shelf)}</span> <i>·</i> Slot <span>${locationCode(a.slot)}</span></h2></div>
           </div>
           <div class="reader-actions">
             <button class="btn take" data-action="${this.holding?'return':'take'}" ${this.holding?'':'aria-keyshortcuts="T"'}>
@@ -245,7 +245,7 @@ export class Reader {
     leaf.setAttribute('aria-label','Page '+n)
     const odd=side==='left'
     leaf.innerHTML=`
-      <div class="paper-head"><em></em>${odd?'Floor '+a.floor.label+' · Side '+a.floor.side+' · Aisle '+two(a.aisle):'Shelf '+two(a.shelf)+' &nbsp; / &nbsp; Slot '+two(a.slot)}<em></em></div>
+      <div class="paper-head"><em></em>${odd?'Floor '+a.floor.label+' · Side '+a.floor.side+' · Aisle '+locationCode(a.aisle):'Shelf '+locationCode(a.shelf)+' &nbsp; / &nbsp; Slot '+locationCode(a.slot)}<em></em></div>
       <pre></pre><div class="folio">${n}</div>`
     if(this.bytes) {
       const body=leaf.querySelector('pre')!
